@@ -75,7 +75,6 @@ const DOM = {
   panelDisplay: document.getElementById('panel-display'),
   panelShelf: document.getElementById('panel-shelf'),
   // 表示パネル内コントロール
-  btnDisplayReset: document.getElementById('btn-display-reset'),
   displayStatus: document.getElementById('display-status'),
   filterDateFrom: document.getElementById('filter-date-from'),
   filterDateTo: document.getElementById('filter-date-to'),
@@ -157,6 +156,85 @@ function saveHelperTags() {
     localStorage.setItem(HELPER_TAGS_KEY, JSON.stringify(state.helperTags));
   } catch (_) {}
 }
+
+// --- 全タグ入力欄への # 自動付与（改行・2行目・IME変換対応） ---
+function applyAutoHashToValue(value, cursorPos, allowTagNashi = false) {
+  let result = '';
+  let newCursor = cursorPos;
+  const regex = /(\s+|[^\s]+)/g;
+  let match;
+
+  while ((match = regex.exec(value)) !== null) {
+    const token = match[0];
+    const start = match.index;
+
+    if (/^\s+$/.test(token)) {
+      result += token;
+      continue;
+    }
+
+    let replaced = token;
+    const isPipe = /^[|｜│❘]+$/.test(token);
+    const isTagNashi = allowTagNashi && (token === 'タグ無し' || token === 'タグなし');
+    const isHashedTagNashi = allowTagNashi && (token === '#タグ無し' || token === '#タグなし');
+
+    if (isHashedTagNashi) {
+      replaced = token.slice(1);
+      if (cursorPos > start) newCursor -= 1;
+    } else if (!isPipe && !isTagNashi && !token.startsWith('#')) {
+      replaced = '#' + token;
+      if (cursorPos >= start) newCursor += 1;
+    }
+
+    result += replaced;
+  }
+
+  return {
+    value: result,
+    cursor: Math.max(0, Math.min(result.length, newCursor))
+  };
+}
+
+function attachAutoHash(el, { allowTagNashi = false } = {}) {
+  if (!el) return;
+  let composing = false;
+
+  const format = (keepCursor) => {
+    const pos = el.selectionStart ?? el.value.length;
+    const { value, cursor } = applyAutoHashToValue(el.value, pos, allowTagNashi);
+    if (value !== el.value) {
+      el.value = value;
+      if (keepCursor && document.activeElement === el) {
+        try {
+          el.setSelectionRange(cursor, cursor);
+        } catch (_) {}
+      }
+    }
+  };
+
+  el.addEventListener('compositionstart', () => { composing = true; });
+  el.addEventListener('compositionend', () => {
+    composing = false;
+    format(true);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  el.addEventListener('input', (e) => {
+    if (composing || e.isComposing) return;
+    format(true);
+  });
+  el.addEventListener('blur', () => format(false));
+}
+
+attachAutoHash(DOM.inputTags);
+attachAutoHash(DOM.editTags);
+attachAutoHash(DOM.filterTagInput, { allowTagNashi: true });
+attachAutoHash(DOM.hiddenTagInput);
+attachAutoHash(DOM.workshopNewHelperTag);
+attachAutoHash(DOM.tagEditFrom);
+attachAutoHash(DOM.tagEditTo);
+attachAutoHash(DOM.tagEditAdd);
+attachAutoHash(document.getElementById('desk-shelf-tags'));
+attachAutoHash(document.getElementById('input-bulk-tags'));
 
 // --- サブモジュール初期化 ---
 const settingsModule = initSettingsModule({
@@ -599,12 +677,8 @@ async function renderDisplayPanel() {
   const allCards = await loadAllCards();
   const filtered = filterCards(allCards);
 
-  if (state.timeMachineActive) {
-    DOM.displayStatus.textContent = `タイムマシン中（全期間 ${allCards.length}枚）`;
-  } else if (hasActiveFilter()) {
-    DOM.displayStatus.textContent = `表示 ${filtered.length}枚 / 全期間 ${allCards.length}枚`;
-  } else {
-    DOM.displayStatus.textContent = `全期間 ${allCards.length}枚`;
+  if (DOM.displayStatus) {
+    DOM.displayStatus.textContent = `${filtered.length}／${allCards.length}`;
   }
 
   DOM.filterDateFrom.value = state.filterDateFrom;
@@ -720,21 +794,6 @@ if (DOM.btnClearHiddenTag) {
     await applyFilterAndRefresh();
   });
 }
-
-DOM.btnDisplayReset.addEventListener('click', async () => {
-  state.timeMachineActive = false;
-  state.filterDateFrom = '';
-  state.filterDateTo = '';
-  state.filterTagQuery = '';
-  state.hiddenTagQuery = '';
-  DOM.filterDateFrom.value = '';
-  DOM.filterDateTo.value = '';
-  DOM.filterTagInput.value = '';
-  if (DOM.hiddenTagInput) DOM.hiddenTagInput.value = '';
-  saveDisplayFilterState();
-  searchModule.reset({ clearInputs: true, silent: true });
-  await applyFilterAndRefresh();
-});
 
 // --- 工房：タグ加工イベント ---
 document.querySelectorAll('[data-tag-edit-scope]').forEach(btn => {
@@ -1307,7 +1366,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (savedScroll !== null) {
       const pos = parseInt(savedScroll, 10);
       if (!Number.isNaN(pos)) DOM.timeline.scrollTop = pos;
-}
+    }
   }
 
   updateHeaderButtons();
