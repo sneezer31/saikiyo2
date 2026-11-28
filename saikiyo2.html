@@ -132,9 +132,24 @@
         <h3>表示する期間</h3>
         <p class="dm-desc">空欄なら全期間を表示します（片側のみの指定も可）。</p>
         <div class="date-range-row">
-          <input type="date" id="filter-date-from" class="wing-input">
-          <span class="date-range-sep">〜</span>
-          <input type="date" id="filter-date-to" class="wing-input">
+          <label for="filter-date-from" class="date-range-label">自</label>
+          <div class="date-input-wrap">
+            <textarea id="filter-date-from" class="wing-input date-text-input" rows="1" placeholder="例: 2026/11/29"></textarea>
+            <span class="date-picker-trigger" title="カレンダーから選択">
+              <span class="date-picker-icon" aria-hidden="true">📅</span>
+              <input type="date" id="filter-date-from-picker" class="date-native-picker" tabindex="-1" aria-label="開始日をカレンダーから選択">
+            </span>
+          </div>
+
+          <label for="filter-date-to" class="date-range-label">至</label>
+          <div class="date-input-wrap">
+            <textarea id="filter-date-to" class="wing-input date-text-input" rows="1" placeholder="例: 2026/11/29"></textarea>
+            <span class="date-picker-trigger" title="カレンダーから選択">
+              <span class="date-picker-icon" aria-hidden="true">📅</span>
+              <input type="date" id="filter-date-to-picker" class="date-native-picker" tabindex="-1" aria-label="終了日をカレンダーから選択">
+            </span>
+          </div>
+
           <button type="button" id="btn-clear-date" class="clear-mini-btn" title="期間クリア">×</button>
         </div>
       </section>
