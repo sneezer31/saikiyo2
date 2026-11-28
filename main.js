@@ -77,7 +77,9 @@ const DOM = {
   // 表示パネル内コントロール
   displayStatus: document.getElementById('display-status'),
   filterDateFrom: document.getElementById('filter-date-from'),
+  filterDateFromPicker: document.getElementById('filter-date-from-picker'),
   filterDateTo: document.getElementById('filter-date-to'),
+  filterDateToPicker: document.getElementById('filter-date-to-picker'),
   btnClearDate: document.getElementById('btn-clear-date'),
   filterTagInput: document.getElementById('filter-tag-input'),
   btnClearTag: document.getElementById('btn-clear-tag'),
@@ -110,6 +112,44 @@ function normalizeTagToken(raw) {
   return t.startsWith('#') ? t : '#' + t;
 }
 
+function parseFlexibleDateToIso(raw) {
+  const s = String(raw || '')
+    .trim()
+    .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .replace(/[／．－ー―‐]/g, '/')
+    .replace(/[年月]/g, '/')
+    .replace(/日/g, '')
+    .replace(/\s+/g, '');
+  if (!s) return '';
+
+  let y, m, d;
+  const compact = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (compact) {
+    y = Number(compact[1]);
+    m = Number(compact[2]);
+    d = Number(compact[3]);
+  } else {
+    const parts = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+    if (!parts) return '';
+    y = Number(parts[1]);
+    m = Number(parts[2]);
+    d = Number(parts[3]);
+  }
+
+  if (m < 1 || m > 12 || d < 1 || d > 31) return '';
+  const dt = new Date(y, m - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+    return '';
+  }
+
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+function formatIsoToSlash(iso) {
+  const valid = parseFlexibleDateToIso(iso);
+  return valid ? valid.replace(/-/g, '/') : '';
+}
+
 function makeTimestampStr() {
   const d = new Date();
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
@@ -121,8 +161,12 @@ function loadDisplayFilterState() {
   try {
     const saved = JSON.parse(localStorage.getItem(DISPLAY_FILTER_KEY));
     if (saved && typeof saved === 'object') {
-      state.filterDateFrom = typeof saved.filterDateFrom === 'string' ? saved.filterDateFrom : '';
-      state.filterDateTo = typeof saved.filterDateTo === 'string' ? saved.filterDateTo : '';
+      state.filterDateFrom = typeof saved.filterDateFrom === 'string'
+        ? parseFlexibleDateToIso(saved.filterDateFrom)
+        : '';
+      state.filterDateTo = typeof saved.filterDateTo === 'string'
+        ? parseFlexibleDateToIso(saved.filterDateTo)
+        : '';
       state.filterTagQuery = typeof saved.filterTagQuery === 'string' ? saved.filterTagQuery : '';
       state.hiddenTagQuery = typeof saved.hiddenTagQuery === 'string' ? saved.hiddenTagQuery : '';
     }
@@ -681,8 +725,19 @@ async function renderDisplayPanel() {
     DOM.displayStatus.textContent = `${filtered.length}／${allCards.length}`;
   }
 
-  DOM.filterDateFrom.value = state.filterDateFrom;
-  DOM.filterDateTo.value = state.filterDateTo;
+  if (DOM.filterDateFrom && document.activeElement !== DOM.filterDateFrom) {
+    DOM.filterDateFrom.value = formatIsoToSlash(state.filterDateFrom);
+  }
+  if (DOM.filterDateFromPicker) {
+    DOM.filterDateFromPicker.value = state.filterDateFrom;
+  }
+  if (DOM.filterDateTo && document.activeElement !== DOM.filterDateTo) {
+    DOM.filterDateTo.value = formatIsoToSlash(state.filterDateTo);
+  }
+  if (DOM.filterDateToPicker) {
+    DOM.filterDateToPicker.value = state.filterDateTo;
+  }
+
   if (DOM.filterTagInput.value !== state.filterTagQuery) {
     DOM.filterTagInput.value = state.filterTagQuery;
   }
@@ -733,26 +788,78 @@ async function applyFilterAndRefresh() {
   await renderDisplayPanel();
 }
 
-DOM.filterDateFrom.addEventListener('change', async () => {
-  state.timeMachineActive = false;
-  state.filterDateFrom = DOM.filterDateFrom.value;
-  saveDisplayFilterState();
-  await applyFilterAndRefresh();
-});
+function bindDateField(textEl, pickerEl, stateKey) {
+  let timer = null;
 
-DOM.filterDateTo.addEventListener('change', async () => {
-  state.timeMachineActive = false;
-  state.filterDateTo = DOM.filterDateTo.value;
-  saveDisplayFilterState();
-  await applyFilterAndRefresh();
-});
+  const commitText = async (normalizeText) => {
+    const raw = (textEl.value || '').replace(/\r?\n/g, '').trim();
+    if (textEl.value.includes('\n')) {
+      textEl.value = raw;
+    }
+
+    if (!raw) {
+      const changed = state[stateKey] !== '';
+      state.timeMachineActive = false;
+      state[stateKey] = '';
+      if (pickerEl) pickerEl.value = '';
+      saveDisplayFilterState();
+      if (changed) await applyFilterAndRefresh();
+      return;
+    }
+
+    const iso = parseFlexibleDateToIso(raw);
+    if (!iso) return;
+
+    const changed = state[stateKey] !== iso;
+    state.timeMachineActive = false;
+    state[stateKey] = iso;
+    if (pickerEl) pickerEl.value = iso;
+    if (normalizeText) textEl.value = formatIsoToSlash(iso);
+    saveDisplayFilterState();
+    if (changed) await applyFilterAndRefresh();
+  };
+
+  if (textEl) {
+    textEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        clearTimeout(timer);
+        commitText(true);
+      }
+    });
+    textEl.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => commitText(false), 200);
+    });
+    textEl.addEventListener('blur', () => {
+      clearTimeout(timer);
+      commitText(true);
+    });
+  }
+
+  if (pickerEl) {
+    pickerEl.addEventListener('change', async () => {
+      const iso = parseFlexibleDateToIso(pickerEl.value);
+      state.timeMachineActive = false;
+      state[stateKey] = iso;
+      if (textEl) textEl.value = formatIsoToSlash(iso);
+      saveDisplayFilterState();
+      await applyFilterAndRefresh();
+    });
+  }
+}
+
+bindDateField(DOM.filterDateFrom, DOM.filterDateFromPicker, 'filterDateFrom');
+bindDateField(DOM.filterDateTo, DOM.filterDateToPicker, 'filterDateTo');
 
 DOM.btnClearDate.addEventListener('click', async () => {
   state.timeMachineActive = false;
   state.filterDateFrom = '';
   state.filterDateTo = '';
-  DOM.filterDateFrom.value = '';
-  DOM.filterDateTo.value = '';
+  if (DOM.filterDateFrom) DOM.filterDateFrom.value = '';
+  if (DOM.filterDateFromPicker) DOM.filterDateFromPicker.value = '';
+  if (DOM.filterDateTo) DOM.filterDateTo.value = '';
+  if (DOM.filterDateToPicker) DOM.filterDateToPicker.value = '';
   saveDisplayFilterState();
   await applyFilterAndRefresh();
 });
