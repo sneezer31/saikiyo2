@@ -1576,13 +1576,13 @@ DOM.btnDeleteEdit.addEventListener('click', async () => {
   if (state.editingCardId === 'batch') {
     const cards = await getSelectedCardsOrdered();
     if (cards.length === 0) return;
-    if (!confirm(`選択中の ${cards.length}枚 をゴミ箱へ移しますか？\n※書庫のデータ管理→ゴミ箱からいつでも戻せます。`)) return;
+    if (!confirm(`選択中の ${cards.length}枚 をゴミ箱へ移しますか？\n※書庫のデータ管理→ゴミ箱からいつでも戻せます。')) return;
     await dataManagerModule.moveCardsToTrash(cards);
     state.selectedIds.clear();
   } else {
     const card = await getCard(state.editingCardId);
     if (!card) return;
-    if (!confirm('このカードをゴミ箱へ移しますか？\n※書庫のデータ管理→ゴミ箱からいつでも戻せます。`)) return;
+    if (!confirm('このカードをゴミ箱へ移しますか？\n※書庫のデータ管理→ゴミ箱からいつでも戻せます。')) return;
     await dataManagerModule.moveCardsToTrash([card]);
     state.selectedIds.delete(card.id);
   }
