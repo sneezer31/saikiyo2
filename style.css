@@ -589,6 +589,21 @@ header button {
   border: 1px solid var(--text-color);
   border-radius: var(--radius);
 }
+.tag-filter-textarea {
+  height: 70px;
+  padding: 7px 10px;
+  line-height: 1.45;
+  resize: none;
+  overflow-y: auto;
+}
+.single-line-input {
+  height: 42px;
+  padding: 9px 10px;
+  line-height: 1.4;
+  resize: none;
+  overflow: hidden;
+  white-space: nowrap;
+}
 .input-with-clear,
 .date-jump-row,
 .tag-replace-row,
