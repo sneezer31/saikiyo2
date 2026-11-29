@@ -18,7 +18,9 @@ import { initDeskModule } from './desk.js';
 const SCROLL_POS_KEY = 'saikiyo2_scroll_pos';
 const DISPLAY_FILTER_KEY = 'saikiyo2_display_filter';
 const HELPER_TAGS_KEY = 'saikiyo2_helper_tags';
-const DEFAULT_HELPER_TAGS = ['#メモ', '#控', '#保留', '#済'];
+const LEGACY_DEFAULT_HELPER_TAGS = ['#メモ', '#控', '#保留', '#済'];
+const DEFAULT_HELPER_TAGS = ['#作品', '#アーカイブ', '#既発表', '#未発表', '#メモ', '#日記'];
+const TAG_NASHI_LABEL = 'タグなし';
 
 const state = {
   filterDateFrom: '',
@@ -77,14 +79,18 @@ const DOM = {
   // 表示パネル内コントロール
   displayStatus: document.getElementById('display-status'),
   filterDateFrom: document.getElementById('filter-date-from'),
+  filterDateFromPicker: document.getElementById('filter-date-from-picker'),
   filterDateTo: document.getElementById('filter-date-to'),
+  filterDateToPicker: document.getElementById('filter-date-to-picker'),
   btnClearDate: document.getElementById('btn-clear-date'),
   filterTagInput: document.getElementById('filter-tag-input'),
   btnClearTag: document.getElementById('btn-clear-tag'),
   filterHelperTags: document.getElementById('filter-helper-tags'),
+  filterActiveTags: document.getElementById('filter-active-tags'),
   hiddenTagInput: document.getElementById('hidden-tag-input'),
   btnClearHiddenTag: document.getElementById('btn-clear-hidden-tag'),
   hiddenHelperTags: document.getElementById('hidden-helper-tags'),
+  hiddenActiveTags: document.getElementById('hidden-active-tags'),
   timemachineDate: document.getElementById('timemachine-date'),
   btnTimemachineGo: document.getElementById('btn-timemachine-go'),
   btnTimemachineBack: document.getElementById('btn-timemachine-back'),
@@ -97,8 +103,11 @@ const DOM = {
   btnTagReplace: document.getElementById('btn-tag-replace'),
   tagEditAdd: document.getElementById('tag-edit-add'),
   btnTagAdd: document.getElementById('btn-tag-add'),
-  btnTagClearAll: document.getElementById('btn-tag-clear-all'),
   tagEditActiveList: document.getElementById('tag-edit-active-list'),
+  btnJsonTargetDisplayed: document.getElementById('btn-json-target-displayed'),
+  btnJsonTargetSelected: document.getElementById('btn-json-target-selected'),
+  workshopExportFilename: document.getElementById('workshop-export-filename'),
+  workshopExportFilenameHint: document.getElementById('workshop-export-filename-hint'),
   btnWorkshopExportShare: document.getElementById('btn-workshop-export-share'),
   btnWorkshopExportFile: document.getElementById('btn-workshop-export-file')
 };
@@ -110,6 +119,48 @@ function normalizeTagToken(raw) {
   return t.startsWith('#') ? t : '#' + t;
 }
 
+function isTagNashiToken(tok) {
+  return tok === 'タグなし' || tok === 'タグ無し';
+}
+
+function parseFlexibleDateToIso(raw) {
+  const s = String(raw || '')
+    .trim()
+    .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .replace(/[／．－ー―‐]/g, '/')
+    .replace(/[年月]/g, '/')
+    .replace(/日/g, '')
+    .replace(/\s+/g, '');
+  if (!s) return '';
+
+  let y, m, d;
+  const compact = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (compact) {
+    y = Number(compact[1]);
+    m = Number(compact[2]);
+    d = Number(compact[3]);
+  } else {
+    const parts = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+    if (!parts) return '';
+    y = Number(parts[1]);
+    m = Number(parts[2]);
+    d = Number(parts[3]);
+  }
+
+  if (m < 1 || m > 12 || d < 1 || d > 31) return '';
+  const dt = new Date(y, m - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+    return '';
+  }
+
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+function formatIsoToSlash(iso) {
+  const valid = parseFlexibleDateToIso(iso);
+  return valid ? valid.replace(/-/g, '/') : '';
+}
+
 function makeTimestampStr() {
   const d = new Date();
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
@@ -117,12 +168,32 @@ function makeTimestampStr() {
   return `${ymd}_${hm}`;
 }
 
+function updateDynamicDatePlaceholders() {
+  const d = new Date();
+  const y = String(d.getFullYear());
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  if (DOM.filterDateFrom) {
+    DOM.filterDateFrom.placeholder = `${y}${m}${day}`;
+  }
+  if (DOM.filterDateTo) {
+    DOM.filterDateTo.placeholder = `${y}/${m}/${day}`;
+  }
+  if (DOM.workshopExportFilenameHint) {
+    DOM.workshopExportFilenameHint.textContent = `空欄だと ${makeTimestampStr()}.txt のように日付になります。`;
+  }
+}
+
 function loadDisplayFilterState() {
   try {
     const saved = JSON.parse(localStorage.getItem(DISPLAY_FILTER_KEY));
     if (saved && typeof saved === 'object') {
-      state.filterDateFrom = typeof saved.filterDateFrom === 'string' ? saved.filterDateFrom : '';
-      state.filterDateTo = typeof saved.filterDateTo === 'string' ? saved.filterDateTo : '';
+      state.filterDateFrom = typeof saved.filterDateFrom === 'string'
+        ? parseFlexibleDateToIso(saved.filterDateFrom)
+        : '';
+      state.filterDateTo = typeof saved.filterDateTo === 'string'
+        ? parseFlexibleDateToIso(saved.filterDateTo)
+        : '';
       state.filterTagQuery = typeof saved.filterTagQuery === 'string' ? saved.filterTagQuery : '';
       state.hiddenTagQuery = typeof saved.hiddenTagQuery === 'string' ? saved.hiddenTagQuery : '';
     }
@@ -144,7 +215,16 @@ function loadHelperTags() {
   try {
     const saved = JSON.parse(localStorage.getItem(HELPER_TAGS_KEY));
     if (Array.isArray(saved)) {
-      state.helperTags = Array.from(new Set(saved.map(normalizeTagToken).filter(Boolean)));
+      const normalized = Array.from(new Set(saved.map(normalizeTagToken).filter(Boolean)));
+      const isLegacyDefault =
+        normalized.length === LEGACY_DEFAULT_HELPER_TAGS.length &&
+        normalized.every((t, i) => t === LEGACY_DEFAULT_HELPER_TAGS[i]);
+      if (isLegacyDefault) {
+        state.helperTags = [...DEFAULT_HELPER_TAGS];
+        saveHelperTags();
+      } else {
+        state.helperTags = normalized;
+      }
       return;
     }
   } catch (_) {}
@@ -175,7 +255,7 @@ function applyAutoHashToValue(value, cursorPos, allowTagNashi = false) {
 
     let replaced = token;
     const isPipe = /^[|｜│❘]+$/.test(token);
-    const isTagNashi = allowTagNashi && (token === 'タグ無し' || token === 'タグなし');
+    const isTagNashi = allowTagNashi && isTagNashiToken(token);
     const isHashedTagNashi = allowTagNashi && (token === '#タグ無し' || token === '#タグなし');
 
     if (isHashedTagNashi) {
@@ -228,7 +308,7 @@ function attachAutoHash(el, { allowTagNashi = false } = {}) {
 attachAutoHash(DOM.inputTags);
 attachAutoHash(DOM.editTags);
 attachAutoHash(DOM.filterTagInput, { allowTagNashi: true });
-attachAutoHash(DOM.hiddenTagInput);
+attachAutoHash(DOM.hiddenTagInput, { allowTagNashi: true });
 attachAutoHash(DOM.workshopNewHelperTag);
 attachAutoHash(DOM.tagEditFrom);
 attachAutoHash(DOM.tagEditTo);
@@ -402,30 +482,29 @@ function parseTokensFromInput(value) {
     .filter(Boolean);
 }
 
+function isSameToken(tok, targetToken, { allowBare = false } = {}) {
+  if (isTagNashiToken(targetToken)) {
+    return isTagNashiToken(tok);
+  }
+  const lt = tok.toLowerCase();
+  const lowerTarget = targetToken.toLowerCase();
+  if (lt === lowerTarget) return true;
+  if (allowBare && lowerTarget.startsWith('#') && ('#' + lt) === lowerTarget) return true;
+  return false;
+}
+
 function hasTokenInInput(value, targetToken, { allowBare = false } = {}) {
   const tokens = parseTokensFromInput(value);
-  const lowerTarget = targetToken.toLowerCase();
-  return tokens.some(tok => {
-    const lt = tok.toLowerCase();
-    if (lt === lowerTarget) return true;
-    if (allowBare && lowerTarget.startsWith('#') && ('#' + lt) === lowerTarget) return true;
-    return false;
-  });
+  return tokens.some(tok => isSameToken(tok, targetToken, { allowBare }));
 }
 
 function toggleTokenInInput(value, targetToken, { allowBare = false } = {}) {
   const tokens = parseTokensFromInput(value);
-  const lowerTarget = targetToken.toLowerCase();
   const exists = hasTokenInInput(value, targetToken, { allowBare });
 
   let nextTokens;
   if (exists) {
-    nextTokens = tokens.filter(tok => {
-      const lt = tok.toLowerCase();
-      if (lt === lowerTarget) return false;
-      if (allowBare && lowerTarget.startsWith('#') && ('#' + lt) === lowerTarget) return false;
-      return true;
-    });
+    nextTokens = tokens.filter(tok => !isSameToken(tok, targetToken, { allowBare }));
     // 孤立した | を整理
     const cleaned = [];
     nextTokens.forEach(tok => {
@@ -469,15 +548,16 @@ function syncEditHelperTagStates() {
 }
 
 function renderFilterAndHiddenHelperTags() {
+  const chipList = [...state.helperTags, TAG_NASHI_LABEL];
+
   if (DOM.filterHelperTags) {
     DOM.filterHelperTags.innerHTML = '';
-    const filterList = [...state.helperTags, 'タグ無し'];
-    filterList.forEach(tag => {
+    chipList.forEach(tag => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'filter-chip';
       btn.textContent = tag;
-      const allowBare = tag !== 'タグ無し';
+      const allowBare = !isTagNashiToken(tag);
       if (hasTokenInInput(state.filterTagQuery, tag, { allowBare })) {
         btn.classList.add('active');
       }
@@ -494,17 +574,18 @@ function renderFilterAndHiddenHelperTags() {
 
   if (DOM.hiddenHelperTags) {
     DOM.hiddenHelperTags.innerHTML = '';
-    state.helperTags.forEach(tag => {
+    chipList.forEach(tag => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'filter-chip';
       btn.textContent = tag;
-      if (hasTokenInInput(state.hiddenTagQuery, tag, { allowBare: true })) {
+      const allowBare = !isTagNashiToken(tag);
+      if (hasTokenInInput(state.hiddenTagQuery, tag, { allowBare })) {
         btn.classList.add('active');
       }
       btn.addEventListener('click', async () => {
         state.timeMachineActive = false;
-        state.hiddenTagQuery = toggleTokenInInput(DOM.hiddenTagInput.value, tag, { allowBare: true });
+        state.hiddenTagQuery = toggleTokenInInput(DOM.hiddenTagInput.value, tag, { allowBare });
         DOM.hiddenTagInput.value = state.hiddenTagQuery;
         saveDisplayFilterState();
         await applyFilterAndRefresh();
@@ -512,6 +593,26 @@ function renderFilterAndHiddenHelperTags() {
       DOM.hiddenHelperTags.appendChild(btn);
     });
   }
+}
+
+function renderActiveTagToggleList(container, sortedTags, currentQuery, onToggle) {
+  if (!container) return;
+  container.innerHTML = '';
+  if (sortedTags.length === 0) {
+    container.innerHTML = '<span style="color:var(--muted-color); font-size:var(--ui-small);">タグはありません。</span>';
+    return;
+  }
+  sortedTags.forEach(([tag, count]) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'filter-chip';
+    btn.textContent = `${tag} (${count})`;
+    if (hasTokenInInput(currentQuery, tag, { allowBare: true })) {
+      btn.classList.add('active');
+    }
+    btn.addEventListener('click', () => onToggle(tag));
+    container.appendChild(btn);
+  });
 }
 
 function renderWorkshopHelperTagList() {
@@ -533,841 +634,4 @@ function renderWorkshopHelperTagList() {
 
     const del = document.createElement('button');
     del.type = 'button';
-    del.className = 'helper-tag-chip-del';
-    del.textContent = '×';
-    del.title = `${tag} を削除`;
-    del.addEventListener('click', () => {
-      state.helperTags = state.helperTags.filter(t => t !== tag);
-      saveHelperTags();
-      renderAllHelperTagUIs();
-    });
-
-    wrap.appendChild(label);
-    wrap.appendChild(del);
-    DOM.workshopHelperTagList.appendChild(wrap);
-  });
-}
-
-function renderAllHelperTagUIs() {
-  renderWorkshopHelperTagList();
-  renderFilterAndHiddenHelperTags();
-  renderEditHelperTags();
-}
-
-function addWorkshopHelperTag() {
-  if (!DOM.workshopNewHelperTag) return;
-  const raw = DOM.workshopNewHelperTag.value.trim().split(/\s+/)[0] || '';
-  const tag = normalizeTagToken(raw);
-  if (!tag) {
-    alert('タグを入力してください。');
-    return;
-  }
-  if (!state.helperTags.includes(tag)) {
-    state.helperTags.push(tag);
-    saveHelperTags();
-  }
-  DOM.workshopNewHelperTag.value = '';
-  renderAllHelperTagUIs();
-}
-
-if (DOM.btnWorkshopAddHelperTag) {
-  DOM.btnWorkshopAddHelperTag.addEventListener('click', addWorkshopHelperTag);
-}
-if (DOM.workshopNewHelperTag) {
-  DOM.workshopNewHelperTag.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      addWorkshopHelperTag();
-    }
-  });
-}
-
-// --- 期間・表示タグ・非表示タグ絞り込みロジック（AND / OR / タグ無し / 名指し貫通 / 全貫通検索） ---
-function extractExplicitFilterTags(rawQuery) {
-  const tokens = parseTokensFromInput(rawQuery);
-  const explicitSet = new Set();
-  tokens.forEach(tok => {
-    if (tok === '|' || tok === 'タグ無し' || tok === 'タグなし') return;
-    explicitSet.add((tok.startsWith('#') ? tok : '#' + tok).toLowerCase());
-  });
-  return explicitSet;
-}
-
-function extractHiddenTags(rawQuery) {
-  const tokens = parseTokensFromInput(rawQuery);
-  const hiddenSet = new Set();
-  tokens.forEach(tok => {
-    if (tok === '|') return;
-    hiddenSet.add((tok.startsWith('#') ? tok : '#' + tok).toLowerCase());
-  });
-  return hiddenSet;
-}
-
-function matchTagQuery(card, rawQuery) {
-  const normalized = (rawQuery || '')
-    .replace(/[｜│❘]/g, '|')
-    .replace(/ /g, ' ')
-    .trim();
-  if (!normalized) return true;
-
-  const orGroups = normalized
-    .split('|')
-    .map(g => g.trim().split(/\s+/).filter(Boolean))
-    .filter(terms => terms.length > 0);
-  if (orGroups.length === 0) return true;
-
-  const cardTags = Array.isArray(card.tags) ? card.tags : [];
-  const lowerTags = cardTags.map(t => t.toLowerCase());
-
-  return orGroups.some(andTerms =>
-    andTerms.every(term => {
-      if (term === 'タグ無し' || term === 'タグなし') {
-        return cardTags.length === 0;
-      }
-      const withHash = (term.startsWith('#') ? term : '#' + term).toLowerCase();
-      return lowerTags.includes(withHash);
-    })
-  );
-}
-
-function filterCards(allCards) {
-  // 検索語・タグ入力時または推敲固定中は表示フィルタ・非表示タグを全貫通
-  if (isFullPenetrationSearchActive()) {
-    return searchModule.filterCards([...allCards]);
-  }
-
-  // タイムマシン一時解除中は全期間・全タグを表示
-  if (state.timeMachineActive) {
-    return [...allCards];
-  }
-
-  let result = [...allCards];
-
-  if (state.filterDateFrom) {
-    const fromTs = new Date(`${state.filterDateFrom}T00:00:00`).getTime();
-    if (!Number.isNaN(fromTs)) result = result.filter(c => c.id >= fromTs);
-  }
-
-  if (state.filterDateTo) {
-    const toTs = new Date(`${state.filterDateTo}T23:59:59.999`).getTime();
-    if (!Number.isNaN(toTs)) result = result.filter(c => c.id <= toTs);
-  }
-
-  if (state.filterTagQuery.trim()) {
-    result = result.filter(c => matchTagQuery(c, state.filterTagQuery));
-  }
-
-  const hiddenSet = extractHiddenTags(state.hiddenTagQuery);
-  if (hiddenSet.size > 0) {
-    const explicitFilterTags = extractExplicitFilterTags(state.filterTagQuery);
-    const activeHidden = new Set([...hiddenSet].filter(t => !explicitFilterTags.has(t)));
-    if (activeHidden.size > 0) {
-      result = result.filter(c => {
-        const lowerTags = (Array.isArray(c.tags) ? c.tags : []).map(t => t.toLowerCase());
-        return !lowerTags.some(t => activeHidden.has(t));
-      });
-    }
-  }
-
-  return result;
-}
-
-// --- 表示パネル描画（期間・タグ・非表示タグ・工房） ---
-async function renderDisplayPanel() {
-  const allCards = await loadAllCards();
-  const filtered = filterCards(allCards);
-
-  if (DOM.displayStatus) {
-    DOM.displayStatus.textContent = `${filtered.length}／${allCards.length}`;
-  }
-
-  DOM.filterDateFrom.value = state.filterDateFrom;
-  DOM.filterDateTo.value = state.filterDateTo;
-  if (DOM.filterTagInput.value !== state.filterTagQuery) {
-    DOM.filterTagInput.value = state.filterTagQuery;
-  }
-  if (DOM.hiddenTagInput && DOM.hiddenTagInput.value !== state.hiddenTagQuery) {
-    DOM.hiddenTagInput.value = state.hiddenTagQuery;
-  }
-
-  renderAllHelperTagUIs();
-
-  document.querySelectorAll('[data-tag-edit-scope]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tagEditScope === state.tagEditScope);
-  });
-
-  document.querySelectorAll('[data-json-target]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.jsonTarget === state.jsonExportTarget);
-  });
-
-  // 工房・タグ加工：対象範囲内の使用中タグ一覧
-  const scopeCards = state.tagEditScope === 'all' ? allCards : filtered;
-  const tagCounts = new Map();
-  scopeCards.forEach(c => {
-    (Array.isArray(c.tags) ? c.tags : []).forEach(t => {
-      tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
-    });
-  });
-
-  DOM.tagEditActiveList.innerHTML = '';
-  const sortedTags = Array.from(tagCounts.entries()).sort((a, b) => b[1] - a[1]);
-  if (sortedTags.length === 0) {
-    DOM.tagEditActiveList.innerHTML = '<span style="color:var(--muted-color); font-size:var(--ui-small);">タグはありません。</span>';
-  } else {
-    sortedTags.forEach(([tag, count]) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'filter-chip';
-      btn.textContent = `${tag} (${count}枚)`;
-      btn.addEventListener('click', () => {
-        DOM.tagEditFrom.value = tag;
-      });
-      DOM.tagEditActiveList.appendChild(btn);
-    });
-  }
-}
-
-// --- 期間・表示タグ・非表示タグ入力イベント ---
-async function applyFilterAndRefresh() {
-  await renderTimeline({ forceBottom: true });
-  await renderDisplayPanel();
-}
-
-DOM.filterDateFrom.addEventListener('change', async () => {
-  state.timeMachineActive = false;
-  state.filterDateFrom = DOM.filterDateFrom.value;
-  saveDisplayFilterState();
-  await applyFilterAndRefresh();
-});
-
-DOM.filterDateTo.addEventListener('change', async () => {
-  state.timeMachineActive = false;
-  state.filterDateTo = DOM.filterDateTo.value;
-  saveDisplayFilterState();
-  await applyFilterAndRefresh();
-});
-
-DOM.btnClearDate.addEventListener('click', async () => {
-  state.timeMachineActive = false;
-  state.filterDateFrom = '';
-  state.filterDateTo = '';
-  DOM.filterDateFrom.value = '';
-  DOM.filterDateTo.value = '';
-  saveDisplayFilterState();
-  await applyFilterAndRefresh();
-});
-
-let tagFilterTimer = null;
-DOM.filterTagInput.addEventListener('input', () => {
-  state.timeMachineActive = false;
-  state.filterTagQuery = DOM.filterTagInput.value;
-  saveDisplayFilterState();
-  clearTimeout(tagFilterTimer);
-  tagFilterTimer = setTimeout(applyFilterAndRefresh, 200);
-});
-
-DOM.btnClearTag.addEventListener('click', async () => {
-  state.timeMachineActive = false;
-  state.filterTagQuery = '';
-  DOM.filterTagInput.value = '';
-  saveDisplayFilterState();
-  await applyFilterAndRefresh();
-});
-
-let hiddenTagTimer = null;
-if (DOM.hiddenTagInput) {
-  DOM.hiddenTagInput.addEventListener('input', () => {
-    state.timeMachineActive = false;
-    state.hiddenTagQuery = DOM.hiddenTagInput.value;
-    saveDisplayFilterState();
-    clearTimeout(hiddenTagTimer);
-    hiddenTagTimer = setTimeout(applyFilterAndRefresh, 200);
-  });
-}
-
-if (DOM.btnClearHiddenTag) {
-  DOM.btnClearHiddenTag.addEventListener('click', async () => {
-    state.timeMachineActive = false;
-    state.hiddenTagQuery = '';
-    if (DOM.hiddenTagInput) DOM.hiddenTagInput.value = '';
-    saveDisplayFilterState();
-    await applyFilterAndRefresh();
-  });
-}
-
-// --- 工房：タグ加工イベント ---
-document.querySelectorAll('[data-tag-edit-scope]').forEach(btn => {
-  btn.addEventListener('click', async () => {
-    state.tagEditScope = btn.dataset.tagEditScope;
-    await renderDisplayPanel();
-  });
-});
-
-async function getTagEditTargets() {
-  const allCards = await loadAllCards();
-  return state.tagEditScope === 'all' ? allCards : filterCards(allCards);
-}
-
-DOM.btnTagReplace.addEventListener('click', async () => {
-  const fromTag = normalizeTagToken(DOM.tagEditFrom.value);
-  const toTag = normalizeTagToken(DOM.tagEditTo.value);
-  if (!fromTag) {
-    alert('対象タグを入力してください。');
-    return;
-  }
-
-  const targets = await getTagEditTargets();
-  const matched = targets.filter(c => Array.isArray(c.tags) && c.tags.includes(fromTag));
-  if (matched.length === 0) {
-    alert(`対象範囲に「${fromTag}」の付いたカードはありません。`);
-    return;
-  }
-
-  const scopeLabel = state.tagEditScope === 'all' ? '全期間' : '表示期間';
-  const actionLabel = toTag
-    ? `「${fromTag}」→「${toTag}」へ置換`
-    : `「${fromTag}」を削除`;
-
-  if (!confirm(`${scopeLabel}の ${matched.length}枚 に対して、${actionLabel}しますか？`)) return;
-
-  const now = Date.now();
-  const updated = matched.map(c => {
-    const next = [];
-    (c.tags || []).forEach(t => {
-      if (t === fromTag) {
-        if (toTag && !next.includes(toTag)) next.push(toTag);
-      } else if (!next.includes(t)) {
-        next.push(t);
-      }
-    });
-    return { ...c, tags: next, lastupdated: now };
-  });
-
-  await bulkSaveCards(updated);
-  DOM.tagEditFrom.value = '';
-  DOM.tagEditTo.value = '';
-  await renderTimeline({ preserveScroll: true });
-  await renderDisplayPanel();
-  alert(`完了しました (${updated.length}枚)。`);
-});
-
-DOM.btnTagAdd.addEventListener('click', async () => {
-  const addTags = DOM.tagEditAdd.value
-    .trim()
-    .split(/\s+/)
-    .map(normalizeTagToken)
-    .filter(Boolean);
-
-  if (addTags.length === 0) {
-    alert('追加するタグを入力してください。');
-    return;
-  }
-
-  const targets = await getTagEditTargets();
-  if (targets.length === 0) {
-    alert('対象のカードがありません。');
-    return;
-  }
-
-  const scopeLabel = state.tagEditScope === 'all' ? '全期間' : '表示期間';
-  if (!confirm(`${scopeLabel}の ${targets.length}枚 に ${addTags.join(' ')} を追加しますか？`)) return;
-
-  const now = Date.now();
-  const updated = [];
-  targets.forEach(c => {
-    const current = Array.isArray(c.tags) ? [...c.tags] : [];
-    let changed = false;
-    addTags.forEach(t => {
-      if (!current.includes(t)) {
-        current.push(t);
-        changed = true;
-      }
-    });
-    if (changed) {
-      updated.push({ ...c, tags: current, lastupdated: now });
-    }
-  });
-
-  if (updated.length > 0) await bulkSaveCards(updated);
-  DOM.tagEditAdd.value = '';
-  await renderTimeline({ preserveScroll: true });
-  await renderDisplayPanel();
-  alert(`タグを追加しました (${updated.length}枚)。`);
-});
-
-DOM.btnTagClearAll.addEventListener('click', async () => {
-  const targets = await getTagEditTargets();
-  const withTags = targets.filter(c => Array.isArray(c.tags) && c.tags.length > 0);
-  if (withTags.length === 0) {
-    alert('タグの付いた対象カードはありません。');
-    return;
-  }
-
-  const scopeLabel = state.tagEditScope === 'all' ? '全期間' : '表示期間';
-  if (!confirm(`${scopeLabel}の ${withTags.length}枚 から、すべてのタグを消去しますか？\n※本文やメモは消えません。`)) return;
-
-  const now = Date.now();
-  const updated = withTags.map(c => ({ ...c, tags: [], lastupdated: now }));
-  await bulkSaveCards(updated);
-  await renderTimeline({ preserveScroll: true });
-  await renderDisplayPanel();
-  alert(`タグを消去しました (${updated.length}枚)。`);
-});
-
-// --- 工房：JSONファイル制作（表示中のカード／選択中のカード） ---
-document.querySelectorAll('[data-json-target]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    state.jsonExportTarget = btn.dataset.jsonTarget;
-    document.querySelectorAll('[data-json-target]').forEach(el => {
-      el.classList.toggle('active', el.dataset.jsonTarget === state.jsonExportTarget);
-    });
-  });
-});
-
-async function buildWorkshopJsonExport() {
-  let cards = [];
-  if (state.jsonExportTarget === 'selected') {
-    cards = await getSelectedCardsOrdered();
-    if (cards.length === 0) {
-      alert('チェック選択中のカードがありません。');
-      return null;
-    }
-  } else {
-    const allCards = await loadAllCards();
-    const map = new Map(allCards.map(c => [c.id, c]));
-    cards = state.lastRenderedIds.map(id => map.get(id)).filter(Boolean);
-    if (cards.length === 0) {
-      alert('表示中のカードがありません。');
-      return null;
-    }
-  }
-
-  const payload = {
-    app: 'saikiyo2',
-    version: 2,
-    type: 'card_pack',
-    exportedAt: Date.now(),
-    cards,
-    shelves: []
-  };
-  const jsonStr = JSON.stringify(payload, null, 2);
-  const fileName = `saikiyo2_cards_${makeTimestampStr()}.json`;
-  return { jsonStr, fileName, count: cards.length };
-}
-
-if (DOM.btnWorkshopExportShare) {
-  DOM.btnWorkshopExportShare.addEventListener('click', async () => {
-    const exp = await buildWorkshopJsonExport();
-    if (!exp) return;
-
-    const file = new File([exp.jsonStr], exp.fileName, { type: 'application/json' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({
-          files: [file],
-          title: 'さいきよ2 カードファイル',
-          text: `カード ${exp.count}枚`
-        });
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-    }
-    downloadTextFile(exp.jsonStr, exp.fileName);
-    alert(`JSONファイルを保存しました (${exp.count}枚)。`);
-  });
-}
-
-if (DOM.btnWorkshopExportFile) {
-  DOM.btnWorkshopExportFile.addEventListener('click', async () => {
-    const exp = await buildWorkshopJsonExport();
-    if (!exp) return;
-    downloadTextFile(exp.jsonStr, exp.fileName);
-  });
-}
-
-// --- タイムマシン（でかける：記憶済み条件を壊さず一時全期間切替 ／ かえる：元の条件へ戻して最新へ） ---
-DOM.btnTimemachineGo.addEventListener('click', async () => {
-  const val = DOM.timemachineDate.value;
-  if (!val) {
-    alert('日付を指定してください。');
-    return;
-  }
-
-  state.timeMachineActive = true;
-  searchModule.reset({ clearInputs: true, silent: true });
-
-  await renderTimeline({ preserveScroll: false });
-
-  const cards = Array.from(DOM.timeline.querySelectorAll('.card'));
-  const sortOrder = getSortOrder();
-  let targetEl = null;
-
-  if (sortOrder === 'asc') {
-    const targetTs = new Date(`${val}T00:00:00`).getTime();
-    targetEl = cards.find(el => Number(el.dataset.id) >= targetTs) || cards[cards.length - 1];
-  } else {
-    const targetTs = new Date(`${val}T23:59:59.999`).getTime();
-    targetEl = cards.find(el => Number(el.dataset.id) <= targetTs) || cards[cards.length - 1];
-  }
-
-  if (!targetEl) {
-    alert('タイムラインにカードがありません。');
-    return;
-  }
-
-  closeAllWings();
-  targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
-
-DOM.btnTimemachineBack.addEventListener('click', async () => {
-  state.timeMachineActive = false;
-  await renderTimeline({ forceBottom: true });
-  closeAllWings();
-  const targetTop = getSortOrder() === 'desc' ? 0 : DOM.timeline.scrollHeight;
-  DOM.timeline.scrollTo({ top: targetTop, behavior: 'smooth' });
-});
-
-// --- コンソール＆タイムライン ---
-function adjustTimelinePadding({ allowAutoScroll = true } = {}) {
-  const wasAtLatest = isTimelineAtLatest();
-  const isConsoleOpen = DOM.consoleArea.classList.contains('open');
-  const pad = isConsoleOpen ? Math.max(DOM.consoleArea.offsetHeight + 16, 120) : 110;
-  DOM.timeline.style.paddingBottom = `${pad}px`;
-
-  if (allowAutoScroll && wasAtLatest && getSortOrder() === 'asc' && state.selectedIds.size === 0) {
-    DOM.timeline.scrollTop = DOM.timeline.scrollHeight;
-  }
-}
-
-window.addEventListener('resize', () => adjustTimelinePadding({ allowAutoScroll: true }));
-DOM.inputContent.addEventListener('input', () => adjustTimelinePadding({ allowAutoScroll: true }));
-
-function openInputConsole() {
-  const wasAtLatest = isTimelineAtLatest();
-  DOM.btnFab.style.display = 'none';
-  DOM.consoleArea.classList.add('open');
-  adjustTimelinePadding({ allowAutoScroll: wasAtLatest });
-  setTimeout(() => DOM.inputContent.focus(), 100);
-  history.pushState({ state: 'inputMode' }, '');
-}
-
-function closeInputConsole() {
-  DOM.consoleArea.classList.remove('open');
-  if (state.selectedIds.size === 0) {
-    DOM.btnFab.style.display = 'flex';
-  }
-  adjustTimelinePadding({ allowAutoScroll: false });
-  DOM.inputContent.blur();
-  DOM.inputTags.blur();
-}
-
-DOM.btnFab.addEventListener('click', openInputConsole);
-
-window.addEventListener('popstate', () => {
-  if (DOM.consoleArea.classList.contains('open')) closeInputConsole();
-});
-
-function handleCheckboxChange(cardId, isChecked) {
-  if (isChecked) {
-    state.selectedIds.add(cardId);
-    if (DOM.consoleArea.classList.contains('open')) history.back();
-  } else {
-    state.selectedIds.delete(cardId);
-  }
-  updateSelectionBar();
-}
-
-function updateSelectionBar() {
-  updateSelectionBarUI(state.selectedIds.size, DOM);
-}
-
-async function renderTimeline({ forceBottom = false, preserveScroll = false } = {}) {
-  const prevScroll = DOM.timeline.scrollTop;
-  const wasAtLatest = isTimelineAtLatest();
-
-  const allCards = await loadAllCards();
-  DOM.timeline.innerHTML = '';
-
-  const displayCards = filterCards(allCards);
-  const sortOrder = getSortOrder();
-  displayCards.sort((a, b) => (sortOrder === 'desc' ? b.id - a.id : a.id - b.id));
-  state.lastRenderedIds = displayCards.map(c => c.id);
-
-  const displayPrefs = settingsModule.getDisplayPrefs();
-  displayCards.forEach(card => {
-    const cardElement = createTankaCard(card, {
-      isSelected: state.selectedIds.has(card.id),
-      displayPrefs,
-      onCheckChange: handleCheckboxChange,
-      onOpenEdit: openEditPanel
-    });
-    DOM.timeline.appendChild(cardElement);
-  });
-
-  searchModule.updateUI(displayCards.length);
-
-  if (preserveScroll) {
-    DOM.timeline.scrollTop = prevScroll;
-  } else if (forceBottom || wasAtLatest) {
-    DOM.timeline.scrollTop = sortOrder === 'desc' ? 0 : DOM.timeline.scrollHeight;
-  } else {
-    DOM.timeline.scrollTop = prevScroll;
-  }
-}
-
-async function getSelectedCardsOrdered() {
-  const cards = (await Promise.all(Array.from(state.selectedIds).map(id => getCard(id)))).filter(Boolean);
-  const sortOrder = getSortOrder();
-  cards.sort((a, b) => (sortOrder === 'desc' ? b.id - a.id : a.id - b.id));
-  return cards;
-}
-
-DOM.btnSelectAll.addEventListener('click', () => {
-  DOM.timeline.querySelectorAll('.card').forEach(el => {
-    const id = Number(el.dataset.id);
-    if (!Number.isNaN(id)) {
-      state.selectedIds.add(id);
-      const chk = el.querySelector('.card-check');
-      if (chk) chk.checked = true;
-    }
-  });
-  updateSelectionBar();
-});
-
-DOM.btnCancelSelection.addEventListener('click', () => {
-  state.selectedIds.clear();
-  DOM.timeline.querySelectorAll('.card-check').forEach(chk => { chk.checked = false; });
-  updateSelectionBar();
-});
-
-DOM.btnToDesk.addEventListener('click', async () => {
-  if (state.selectedIds.size === 0) return;
-  const cards = await getSelectedCardsOrdered();
-  if (cards.length === 0) return;
-  deskModule.open(cards);
-  updateHeaderButtons();
-});
-
-DOM.btnSend.addEventListener('click', async () => {
-  const content = DOM.inputContent.value.trim();
-  if (!content) return;
-
-  const tags = DOM.inputTags.value
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map(t => (t.startsWith('#') ? t : '#' + t));
-
-  const now = Date.now();
-  await saveCard({ id: now, content, memo: '', tags, lastupdated: now });
-
-  DOM.inputContent.value = '';
-  DOM.inputTags.value = '';
-  adjustTimelinePadding({ allowAutoScroll: false });
-
-  const searchResult = searchModule.handleCardCreated(now);
-  await renderTimeline({ forceBottom: searchResult !== 'added_suiko' });
-});
-
-// --- カード編集・一括編集パネル ---
-function openEditPanel(card) {
-  state.editingCardId = card.id;
-  state.batchOriginalTags.clear();
-  DOM.editPanelTitle.textContent = 'カード編集';
-  DOM.editTimestampGroup.style.display = 'flex';
-  DOM.editTimestamp.textContent = formatDateWithWeekday(card.id);
-  DOM.editContentView.innerText = card.content;
-  DOM.editMemo.disabled = false;
-  DOM.editMemo.value = card.memo || '';
-  DOM.editTags.value = Array.isArray(card.tags) ? card.tags.join(' ') : '';
-  DOM.editTagsHint.style.display = 'none';
-  renderEditHelperTags();
-  DOM.panelEdit.classList.add('active');
-  updateHeaderButtons();
-}
-
-DOM.editTags.addEventListener('input', syncEditHelperTagStates);
-
-DOM.btnBatchEdit.addEventListener('click', async () => {
-  if (state.selectedIds.size === 0) return;
-  const cards = await getSelectedCardsOrdered();
-  if (cards.length === 0) return;
-
-  state.editingCardId = 'batch';
-  DOM.editPanelTitle.textContent = `一括編集 (${cards.length}枚)`;
-  DOM.editTimestampGroup.style.display = 'none';
-  DOM.editTimestamp.textContent = '';
-  DOM.editContentView.innerText = cards.map(c => c.content).join('\n---\n');
-  DOM.editMemo.value = '※複数選択時はメモを編集できません';
-  DOM.editMemo.disabled = true;
-
-  const unionTags = new Set();
-  cards.forEach(c => {
-    if (Array.isArray(c.tags)) {
-      c.tags.forEach(t => {
-        const cleaned = String(t).trim();
-        if (cleaned) unionTags.add(cleaned.startsWith('#') ? cleaned : '#' + cleaned);
-      });
-    }
-  });
-
-  state.batchOriginalTags = new Set(unionTags);
-  DOM.editTags.value = Array.from(unionTags).join(' ');
-  DOM.editTagsHint.textContent = '消したタグだけ削除され、足したタグだけ追加されます（各カード固有のタグは保持）。';
-  DOM.editTagsHint.style.display = 'block';
-  renderEditHelperTags();
-  DOM.panelEdit.classList.add('active');
-  updateHeaderButtons();
-});
-
-DOM.btnSaveEdit.addEventListener('click', async () => {
-  const newTagsInput = DOM.editTags.value
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map(t => (t.startsWith('#') ? t : '#' + t));
-  const now = Date.now();
-
-  if (state.editingCardId === 'batch') {
-    const newTagSet = new Set(newTagsInput);
-    const origTagSet = state.batchOriginalTags;
-    const tagsToRemove = new Set([...origTagSet].filter(t => !newTagSet.has(t)));
-    const tagsToAdd = new Set([...newTagSet].filter(t => !origTagSet.has(t)));
-
-    const updatedCards = (await Promise.all(Array.from(state.selectedIds).map(async (id) => {
-      const card = await getCard(id);
-      if (!card) return null;
-      const currentTags = Array.isArray(card.tags) ? card.tags : [];
-      const nextTags = currentTags.filter(t => !tagsToRemove.has(t));
-      tagsToAdd.forEach(t => {
-        if (!nextTags.includes(t)) nextTags.push(t);
-      });
-      card.tags = nextTags;
-      card.lastupdated = now;
-      return card;
-    }))).filter(Boolean);
-
-    await bulkSaveCards(updatedCards);
-    state.selectedIds.clear();
-    state.batchOriginalTags.clear();
-    updateSelectionBar();
-  } else {
-    const card = await getCard(state.editingCardId);
-    if (card) {
-      card.memo = DOM.editMemo.value;
-      card.tags = Array.from(new Set(newTagsInput));
-      card.lastupdated = now;
-      await saveCard(card);
-    }
-  }
-
-  await renderTimeline({ preserveScroll: true });
-  closeFullPanels();
-  updateHeaderButtons();
-});
-
-DOM.btnCopyEdit.addEventListener('click', async () => {
-  let contentToCopy = '';
-  if (state.editingCardId === 'batch') {
-    const cards = await getSelectedCardsOrdered();
-    contentToCopy = cards.map(c => c.content).join('\n\n');
-  } else {
-    contentToCopy = DOM.editContentView.innerText;
-  }
-
-  try {
-    await navigator.clipboard.writeText(contentToCopy);
-    alert('コピーしました。');
-  } catch (_) {
-    alert('コピーに失敗しました。');
-  }
-});
-
-// 原本をタイムラインに残したまま書庫へコピー保管
-DOM.btnShelfEdit.addEventListener('click', async () => {
-  const now = Date.now();
-  const inputTags = DOM.editTags.value
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map(t => (t.startsWith('#') ? t : '#' + t));
-
-  if (state.editingCardId === 'batch') {
-    const cards = await getSelectedCardsOrdered();
-    if (cards.length === 0) return;
-
-    const title = cards[0].content.replace(/\s+/g, '').slice(0, 5) || '無題';
-    const items = cards.map(c => ({
-      id: c.id,
-      content: c.content,
-      memo: c.memo || '',
-      tags: Array.isArray(c.tags) ? [...c.tags] : [],
-      lastupdated: c.lastupdated || c.id
-    }));
-
-    await saveShelf({ id: now, title, memo: '', tags: inputTags, items, order: now, lastupdated: now });
-  } else {
-    const card = await getCard(state.editingCardId);
-    if (!card) return;
-
-    const title = card.content.replace(/\s+/g, '').slice(0, 5) || '無題';
-    const currentMemo = DOM.editMemo.value;
-    const snapshot = {
-      id: card.id,
-      content: card.content,
-      memo: currentMemo,
-      tags: inputTags,
-      lastupdated: card.lastupdated || card.id
-    };
-
-    await saveShelf({ id: now, title, memo: currentMemo, tags: inputTags, items: [snapshot], order: now, lastupdated: now });
-  }
-
-  alert('書庫へ保管しました。');
-});
-
-// ゴミ箱へ移動（ローカルストレージ隔離箱へ退避）
-DOM.btnDeleteEdit.addEventListener('click', async () => {
-  if (state.editingCardId === 'batch') {
-    const cards = await getSelectedCardsOrdered();
-    if (cards.length === 0) return;
-    if (!confirm(`選択中の ${cards.length}枚 をゴミ箱へ移しますか？\n※書庫のデータ管理→ゴミ箱からいつでも戻せます。`)) return;
-    await dataManagerModule.moveCardsToTrash(cards);
-    state.selectedIds.clear();
-  } else {
-    const card = await getCard(state.editingCardId);
-    if (!card) return;
-    if (!confirm('このカードをゴミ箱へ移しますか？\n※書庫のデータ管理→ゴミ箱からいつでも戻せます。')) return;
-    await dataManagerModule.moveCardsToTrash([card]);
-    state.selectedIds.delete(card.id);
-  }
-
-  updateSelectionBar();
-  await renderTimeline({ preserveScroll: true });
-  closeFullPanels();
-  updateHeaderButtons();
-});
-
-// --- 起動処理 ---
-window.addEventListener('DOMContentLoaded', async () => {
-  settingsModule.load();
-  loadDisplayFilterState();
-  loadHelperTags();
-  renderAllHelperTagUIs();
-  await initDB();
-  await dataManagerModule.migrateLegacyTrash();
-
-  adjustTimelinePadding({ allowAutoScroll: false });
-  await renderTimeline({ forceBottom: true });
-
-  if (!hasActiveFilter()) {
-    const savedScroll = localStorage.getItem(SCROLL_POS_KEY);
-    if (savedScroll !== null) {
-      const pos = parseInt(savedScroll, 10);
-      if (!Number.isNaN(pos)) DOM.timeline.scrollTop = pos;
-    }
-  }
-
-  updateHeaderButtons();
-});
+    del.className = 'helper-tag-
