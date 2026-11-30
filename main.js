@@ -169,16 +169,6 @@ function makeTimestampStr() {
 }
 
 function updateDynamicDatePlaceholders() {
-  const d = new Date();
-  const y = String(d.getFullYear());
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  if (DOM.filterDateFrom) {
-    DOM.filterDateFrom.placeholder = `${y}${m}${day}`;
-  }
-  if (DOM.filterDateTo) {
-    DOM.filterDateTo.placeholder = `${y}/${m}/${day}`;
-  }
   if (DOM.workshopExportFilenameHint) {
     DOM.workshopExportFilenameHint.textContent = `空欄だと ${makeTimestampStr()}.txt のように日付になります。`;
   }
