@@ -261,15 +261,15 @@ header button {
   word-break: break-all;
 }
 
-/* --- 右下フローティング ＋ ボタン（80px × 80px 正円固定） --- */
+/* --- 右下フローティング ＋ ボタン（55px × 55px 正円・B案トーンダウン） --- */
 #btn-fab {
   position: fixed;
   right: 16px;
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  width: 80px;
-  height: 80px;
+  width: 55px;
+  height: 55px;
   padding: 0;
-  font-size: 2.2rem;
+  font-size: 1.65rem;
   line-height: 1;
   font-weight: bold;
   font-family: inherit;
@@ -277,10 +277,12 @@ header button {
   align-items: center;
   justify-content: center;
   background: var(--text-color);
+  background: color-mix(in srgb, var(--text-color) 65%, transparent);
+  backdrop-filter: blur(4px);
   color: var(--bg-color);
-  border: 1px solid var(--text-color);
+  border: 1px solid color-mix(in srgb, var(--text-color) 35%, transparent);
   border-radius: 50%;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
   cursor: pointer;
   z-index: 200;
 }
@@ -348,17 +350,17 @@ header button {
   margin-top: 4px;
 }
 
-/* --- せり上がる入力コンソール（入力文字サイズ 18px 固定） --- */
+/* --- せり上がる入力コンソール（透過浮遊・入力文字サイズ 18px 固定） --- */
 #console-area {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
-  background: var(--console-bg);
-  backdrop-filter: blur(10px);
+  background: transparent;
   padding: 10px 10px calc(16px + env(safe-area-inset-bottom, 0px)) 10px;
-  box-shadow: 0 -5px 20px rgba(0, 0, 0, 0.08);
-  border-top: 1px solid var(--text-color);
+  box-shadow: none;
+  border-top: none;
+  pointer-events: none;
   z-index: 210;
   transform: translateY(120%);
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -372,19 +374,23 @@ header button {
 
 #input-content {
   width: 100%;
-  min-height: 38px;
+  min-height: 44px;
   max-height: 35vh;
-  padding: 6px 10px;
+  padding: 8px 10px;
   font-size: 18px;
   line-height: 1.4;
   font-family: inherit;
   color: var(--text-color);
-  background: transparent;
-  border: none;
+  background: var(--bg-color);
+  background: color-mix(in srgb, var(--bg-color) 50%, var(--header-bg) 50%);
+  border: 1px solid var(--text-color);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   outline: none;
   resize: none;
   overflow-y: auto;
   field-sizing: content;
+  pointer-events: auto;
 }
 #input-content::placeholder {
   color: var(--muted-color);
@@ -394,6 +400,7 @@ header button {
   display: flex;
   gap: 6px;
   align-items: center;
+  pointer-events: none;
 }
 .console-btn-icon {
   width: 56px;
@@ -404,11 +411,13 @@ header button {
   font-size: 0.9rem;
   font-family: inherit;
   border-radius: var(--radius);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   white-space: nowrap;
+  pointer-events: auto;
 }
 #btn-search {
   background: var(--header-bg);
@@ -436,9 +445,11 @@ header button {
   background: var(--header-bg);
   border: 1px solid var(--text-color);
   border-radius: var(--radius);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   outline: none;
   resize: none;
   overflow: hidden;
+  pointer-events: auto;
 }
 
 /* --- パネル共通（ヘッダーは常に表示するため上端をヘッダー下に揃える） --- */
