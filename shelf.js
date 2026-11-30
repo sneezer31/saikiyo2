@@ -1,4 +1,4 @@
-/** さいきよ2 - 書庫モジュール（カード/リスト枠線区別・D&D・詳細・たてがき連携・全件バックアップ・TL戻し） */
+/** さいきよ2 - 書庫モジュール（カード/リスト枠線区別・D&D・詳細・たてがき連携・全体バックアップ・TL戻し） */
 
 import {
   saveCard,
@@ -79,9 +79,44 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
     btnShelfCopy: document.getElementById('btn-shelf-copy'),
     btnShelfReturnScatter: document.getElementById('btn-shelf-return-scatter'),
     btnShelfReturnBlock: document.getElementById('btn-shelf-return-block'),
+    shelfExportFilename: document.getElementById('shelf-export-filename'),
+    shelfExportFilenameHint: document.getElementById('shelf-export-filename-hint'),
     btnExportShare: document.getElementById('btn-export-share'),
     btnExportFile: document.getElementById('btn-export-file')
   };
+
+  function updateFullBackupFilenameHint() {
+    if (DOM.shelfExportFilenameHint) {
+      DOM.shelfExportFilenameHint.textContent = `空欄だと ${makeTimestampStr()}.txt のように日付になります。`;
+    }
+  }
+
+  function buildFullBackupFileName() {
+    const raw = DOM.shelfExportFilename
+      ? DOM.shelfExportFilename.value.replace(/[\r\n]/g, '').trim()
+      : '';
+    const sanitized = raw.replace(/[\\\/:*?"<>|]/g, '').trim();
+    if (!sanitized) {
+      return `${makeTimestampStr()}.txt`;
+    }
+    return /\.txt$/i.test(sanitized) ? sanitized : `${sanitized}.txt`;
+  }
+
+  if (DOM.shelfExportFilename) {
+    let shelfExportNameComposing = false;
+    DOM.shelfExportFilename.addEventListener('compositionstart', () => {
+      shelfExportNameComposing = true;
+    });
+    DOM.shelfExportFilename.addEventListener('compositionend', () => {
+      shelfExportNameComposing = false;
+    });
+    DOM.shelfExportFilename.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        if (shelfExportNameComposing || e.isComposing || e.keyCode === 229) return;
+        e.preventDefault();
+      }
+    });
+  }
 
   function showListView() {
     if (DOM.shelfDetailView) DOM.shelfDetailView.style.display = 'none';
@@ -492,11 +527,11 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
     DOM.btnExportShare.addEventListener('click', async () => {
       const payload = await buildFullBackupPayload();
       const jsonStr = JSON.stringify(payload, null, 2);
-      const fileName = `saikiyo2_backup_${makeTimestampStr()}.txt`;
+      const fileName = buildFullBackupFileName();
       await shareOrDownload(
         jsonStr,
         fileName,
-        'さいきよ2 全件バックアップ',
+        'さいきよ2 全体バックアップ',
         `カード ${payload.cards.length}枚 ／ 書庫 ${payload.shelves.length}`
       );
     });
@@ -506,13 +541,16 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
     DOM.btnExportFile.addEventListener('click', async () => {
       const payload = await buildFullBackupPayload();
       const jsonStr = JSON.stringify(payload, null, 2);
-      downloadTextFile(jsonStr, `saikiyo2_backup_${makeTimestampStr()}.txt`);
+      downloadTextFile(jsonStr, buildFullBackupFileName());
     });
   }
+
+  updateFullBackupFilenameHint();
 
   return {
     async open() {
       showListView();
+      updateFullBackupFilenameHint();
       await renderList();
     },
     renderList
