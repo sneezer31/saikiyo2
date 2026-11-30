@@ -24,7 +24,7 @@
 
   <main id="timeline"></main>
 
-  <!-- 右下フローティング ＋ ボタン（80px正円） -->
+  <!-- 右下フローティング ＋ ボタン（55px正円） -->
   <button type="button" id="btn-fab" aria-label="新規入力">＋</button>
 
   <!-- 右端フロート選択ドック -->
@@ -130,11 +130,11 @@
     <div class="panel-box">
       <section class="box-section">
         <h3>表示する期間</h3>
-        <p class="dm-desc">空欄で全期間表示。片側指定可。</p>
+        <p class="dm-desc">空欄で全期間表示。片側指定可。/は自動付与。</p>
         <div class="date-range-row">
           <label for="filter-date-from" class="date-range-label">自</label>
           <div class="date-input-wrap">
-            <textarea id="filter-date-from" class="wing-input date-text-input" rows="1" placeholder="20261129"></textarea>
+            <textarea id="filter-date-from" class="wing-input date-text-input" rows="1"></textarea>
             <span class="date-picker-trigger" title="カレンダーから選択">
               <span class="date-picker-icon" aria-hidden="true">📅</span>
               <input type="date" id="filter-date-from-picker" class="date-native-picker" tabindex="-1" aria-label="開始日をカレンダーから選択">
@@ -143,7 +143,7 @@
 
           <label for="filter-date-to" class="date-range-label">至</label>
           <div class="date-input-wrap">
-            <textarea id="filter-date-to" class="wing-input date-text-input" rows="1" placeholder="2026/11/29"></textarea>
+            <textarea id="filter-date-to" class="wing-input date-text-input" rows="1"></textarea>
             <span class="date-picker-trigger" title="カレンダーから選択">
               <span class="date-picker-icon" aria-hidden="true">📅</span>
               <input type="date" id="filter-date-to-picker" class="date-native-picker" tabindex="-1" aria-label="終了日をカレンダーから選択">
@@ -156,7 +156,7 @@
 
       <section class="box-section">
         <h3>表示するタグ</h3>
-        <p class="dm-desc">空白区切りでAND、| でOR絞り込み（空欄なら全タグ）。</p>
+        <p class="dm-desc">空白区切りでAND、| でOR絞り込み（空欄なら全タグ）。#は自動付与</p>
         <div class="input-with-clear">
           <textarea id="filter-tag-input" class="wing-input tag-filter-textarea" rows="2"></textarea>
           <button type="button" id="btn-clear-tag" class="clear-mini-btn" title="タグクリア">×</button>
@@ -170,7 +170,7 @@
 
       <section class="box-section">
         <h3>表示しないタグ</h3>
-        <p class="dm-desc">ここで指定したタグのついたカードは非表示にします（検索されたときは表示します）</p>
+        <p class="dm-desc">ここで指定したタグのついたカードは非表示にします（検索されたときは表示します）。#は自動付与</p>
         <div class="input-with-clear">
           <textarea id="hidden-tag-input" class="wing-input tag-filter-textarea" rows="2"></textarea>
           <button type="button" id="btn-clear-hidden-tag" class="clear-mini-btn" title="非表示タグクリア">×</button>
@@ -201,7 +201,7 @@
           <h3>ヘルプタグ制作</h3>
           <p class="dm-desc">1つずつ作って並べ、不要なものは×で消せます。編集・絞り込み・非表示欄でトグル切替に使えます。</p>
           <div class="dm-clean-row">
-            <textarea id="workshop-new-helper-tag" class="wing-input single-line-input" rows="1" placeholder="タグを1つ入力（例: #ボツ）"></textarea>
+            <textarea id="workshop-new-helper-tag" class="wing-input single-line-input" rows="1"></textarea>
             <button type="button" id="btn-workshop-add-helper-tag" class="dm-btn secondary side-compact-btn">追加</button>
           </div>
           <div id="workshop-helper-tag-list" class="filter-chip-group" style="margin-top: 8px;"></div>
@@ -240,7 +240,7 @@
 
         <section class="box-section">
           <h3>部分バックアップ</h3>
-          <p class="dm-desc">表示中、または選択中のカードだけをテキストファイル（.txt）にしてダウンロードします。</p>
+          <p class="dm-desc">表示中、または選択中のカードだけを自分宛にテキストファイルで送って、メールサーバーをクラウドとして使います。</p>
           <div class="seg-group" style="margin-bottom: 10px;">
             <button type="button" id="btn-json-target-displayed" class="seg-btn active" data-json-target="displayed">表示中 (0)</button>
             <button type="button" id="btn-json-target-selected" class="seg-btn" data-json-target="selected">選択中 (0)</button>
@@ -248,11 +248,11 @@
           <div class="dm-clean-block">
             <label for="workshop-export-filename">ファイル名（任意）</label>
             <textarea id="workshop-export-filename" class="wing-input single-line-input dm-full-input" rows="1"></textarea>
-            <p id="workshop-export-filename-hint" class="dm-desc" style="margin-bottom: 0;">空欄だと 20261129_1125.txt のように日付になります。</p>
+            <p id="workshop-export-filename-hint" class="dm-desc" style="margin-bottom: 0;">空欄だと 20261130_1130.txt のように日付になります。</p>
           </div>
           <div class="dm-btn-row">
-            <button type="button" id="btn-workshop-export-share" class="dm-btn primary">共有で送る</button>
-            <button type="button" id="btn-workshop-export-file" class="dm-btn secondary">ファイル保存</button>
+            <button type="button" id="btn-workshop-export-share" class="dm-btn primary">共有で自分に送る</button>
+            <button type="button" id="btn-workshop-export-file" class="dm-btn secondary">ダウンロードに送る</button>
           </div>
         </section>
       </div>
@@ -366,30 +366,33 @@
     </details>
   </div>
 
-  <!-- 右：書庫パネル（上段：書庫＆バックアップ ／ 下段：データ管理） -->
+  <!-- 右：書庫パネル（上段：全体バックアップ＆書庫 ／ 下段：データ管理） -->
   <div id="panel-shelf" class="panel panel-wing">
     <div id="shelf-list-view">
       <div class="panel-header">
         <h2>書庫</h2>
       </div>
 
-      <!-- 上段：書庫＆全体バックアップ -->
+      <!-- 上段：全体バックアップ＆書庫 -->
       <div class="panel-box">
+        <section class="box-section">
+          <h3>全体バックアップ</h3>
+          <p class="dm-desc">全データを自分宛にテキストファイルで送って、メールサーバーをクラウドとして使います。盗作問題を解決します。</p>
+          <div class="dm-clean-block">
+            <label for="shelf-export-filename">ファイル名（任意）</label>
+            <textarea id="shelf-export-filename" class="wing-input single-line-input dm-full-input" rows="1"></textarea>
+            <p id="shelf-export-filename-hint" class="dm-desc" style="margin-bottom: 0;">空欄だと 20261130_1130.txt のように日付になります。</p>
+          </div>
+          <div class="dm-btn-row">
+            <button type="button" id="btn-export-share" class="dm-btn primary">共有で自分に送る</button>
+            <button type="button" id="btn-export-file" class="dm-btn secondary">ダウンロードに送る</button>
+          </div>
+        </section>
+
         <section class="box-section">
           <h3>保管中（細枠：カード ／ 太枠：リスト）</h3>
           <p class="dm-desc">タイムラインは消えません。ここにはコピーを保管します。</p>
           <div id="shelf-list"></div>
-        </section>
-
-        <section class="box-section">
-          <h3>全体バックアップ</h3>
-          <p class="dm-desc">全タイムラインと全書庫をまとめてテキストファイル（.txt）にしてダウンロードします。</p>
-          <div class="dm-btn-row">
-            <button type="button" id="btn-export-share" class="dm-btn primary">共有で送る（メール等）</button>
-          </div>
-          <div class="dm-btn-row">
-            <button type="button" id="btn-export-file" class="dm-btn secondary">ファイル保存</button>
-          </div>
         </section>
       </div>
 
