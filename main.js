@@ -1,4 +1,4 @@
-/** さいきよ2 - メイン司令塔（常時ヘッダー / 表示条件記憶・非表示タグ・全貫通検索・タイムマシン一時解除 / 工房 / 内蔵机） */
+/** さいきよ2 - メイン司令塔（常時ヘッダー / 表示条件記憶・非表示タグ・全貫通検索・タイムマシン一時解除 / 工房 / 内蔵机 / 共通コピーモーダル） */
 
 import {
   initDB,
@@ -18,6 +18,7 @@ import { initDeskModule } from './desk.js';
 const SCROLL_POS_KEY = 'saikiyo2_scroll_pos';
 const DISPLAY_FILTER_KEY = 'saikiyo2_display_filter';
 const HELPER_TAGS_KEY = 'saikiyo2_helper_tags';
+const COPY_PREFS_KEY = 'saikiyo2_copy_prefs';
 const LEGACY_DEFAULT_HELPER_TAGS = ['#メモ', '#控', '#保留', '#済'];
 const DEFAULT_HELPER_TAGS = ['#作品', '#アーカイブ', '#既発表', '#未発表', '#メモ', '#日記'];
 const TAG_NASHI_LABEL = 'タグなし';
@@ -29,13 +30,13 @@ const state = {
   hiddenTagQuery: '',
   timeMachineActive: false,
   helperTags: [...DEFAULT_HELPER_TAGS],
-  tagEditScope: 'filtered',     // 'filtered'（表示期間対象） | 'all'（全期間対象）
+  tagEditScope: 'filtered',      // 'filtered'（表示期間対象） | 'all'（全期間対象）
   jsonExportTarget: 'displayed', // 'displayed'（表示中） | 'selected'（選択中）
   selectedIds: new Set(),
   lastRenderedIds: [],
   editingCardId: null,
   batchOriginalTags: new Set(),
-  activeWing: null              // null | 'display' | 'shelf'
+  activeWing: null               // null | 'display' | 'shelf'
 };
 
 const DOM = {
@@ -46,7 +47,8 @@ const DOM = {
   btnFab: document.getElementById('btn-fab'),
   // 右端選択ドック
   selectionDock: document.getElementById('selection-dock'),
-  selectionCount: document.getElementById('selection-count'),
+  btnDockDelete: document.getElementById('btn-dock-delete'),
+  btnDockCopy: document.getElementById('btn-dock-copy'),
   btnSelectAll: document.getElementById('btn-select-all'),
   btnBatchEdit: document.getElementById('btn-batch-edit'),
   btnToDesk: document.getElementById('btn-to-desk'),
@@ -60,7 +62,6 @@ const DOM = {
   // カード編集パネル
   panelEdit: document.getElementById('panel-edit'),
   editPanelTitle: document.getElementById('edit-panel-title'),
-  editTimestampGroup: document.getElementById('edit-timestamp-group'),
   editTimestamp: document.getElementById('edit-timestamp'),
   editContentView: document.getElementById('edit-content-view'),
   editMemo: document.getElementById('edit-memo'),
@@ -76,6 +77,11 @@ const DOM = {
   // ウィングパネル
   panelDisplay: document.getElementById('panel-display'),
   panelShelf: document.getElementById('panel-shelf'),
+  // 共通コピー選択モーダル
+  modalCopy: document.getElementById('modal-copy'),
+  copyModalSubtitle: document.getElementById('copy-modal-subtitle'),
+  btnCopyModalCancel: document.getElementById('btn-copy-modal-cancel'),
+  btnCopyModalExec: document.getElementById('btn-copy-modal-exec'),
   // 表示パネル内コントロール
   displayStatus: document.getElementById('display-status'),
   filterDateFrom: document.getElementById('filter-date-from'),
@@ -227,6 +233,129 @@ function saveHelperTags() {
   } catch (_) {}
 }
 
+// --- 共通コピー選択モーダル（B案：日時・本文・メモ・タグのON/OFF記憶） ---
+const copyModalState = {
+  cards: [],
+  prefs: { date: false, content: true, memo: false, tags: false }
+};
+
+function loadCopyPrefs() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(COPY_PREFS_KEY));
+    if (saved && typeof saved === 'object') {
+      copyModalState.prefs = {
+        date: Boolean(saved.date),
+        content: saved.content !== undefined ? Boolean(saved.content) : true,
+        memo: Boolean(saved.memo),
+        tags: Boolean(saved.tags)
+      };
+    }
+  } catch (_) {}
+}
+
+function saveCopyPrefs() {
+  try {
+    localStorage.setItem(COPY_PREFS_KEY, JSON.stringify(copyModalState.prefs));
+  } catch (_) {}
+}
+
+function syncCopyModalUI() {
+  if (!DOM.modalCopy) return;
+  const p = copyModalState.prefs;
+  DOM.modalCopy.querySelectorAll('[data-copy-field]').forEach(btn => {
+    const field = btn.dataset.copyField;
+    btn.classList.toggle('active', Boolean(p[field]));
+  });
+  const anySelected = p.date || p.content || p.memo || p.tags;
+  if (DOM.btnCopyModalExec) {
+    DOM.btnCopyModalExec.disabled = !anySelected;
+  }
+}
+
+function formatCardsForCopy(cards, prefs) {
+  const blocks = [];
+  cards.forEach(card => {
+    if (!card) return;
+    const lines = [];
+    if (prefs.date && card.id) {
+      lines.push(formatDateWithWeekday(card.id));
+    }
+    if (prefs.content && typeof card.content === 'string' && card.content.length > 0) {
+      lines.push(card.content);
+    }
+    if (prefs.memo && typeof card.memo === 'string' && card.memo.trim()) {
+      lines.push(card.memo.trim());
+    }
+    if (prefs.tags && Array.isArray(card.tags) && card.tags.length > 0) {
+      const tagStr = card.tags.filter(Boolean).join(' ');
+      if (tagStr) lines.push(tagStr);
+    }
+    if (lines.length > 0) {
+      blocks.push(lines.join('\n'));
+    }
+  });
+  return blocks.join('\n\n');
+}
+
+function openCopyModal(cards, { subtitle } = {}) {
+  if (!Array.isArray(cards) || cards.length === 0) return;
+  copyModalState.cards = cards;
+  loadCopyPrefs();
+  if (DOM.copyModalSubtitle) {
+    DOM.copyModalSubtitle.textContent = subtitle || `対象：${cards.length}枚（選択した項目を改行で連結します）`;
+  }
+  syncCopyModalUI();
+  if (DOM.modalCopy) {
+    DOM.modalCopy.style.display = 'flex';
+    DOM.modalCopy.setAttribute('aria-hidden', 'false');
+  }
+}
+
+function closeCopyModal() {
+  if (DOM.modalCopy) {
+    DOM.modalCopy.style.display = 'none';
+    DOM.modalCopy.setAttribute('aria-hidden', 'true');
+  }
+  copyModalState.cards = [];
+}
+
+if (DOM.modalCopy) {
+  DOM.modalCopy.querySelectorAll('[data-copy-field]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const field = btn.dataset.copyField;
+      if (!(field in copyModalState.prefs)) return;
+      copyModalState.prefs[field] = !copyModalState.prefs[field];
+      saveCopyPrefs();
+      syncCopyModalUI();
+    });
+  });
+
+  DOM.modalCopy.addEventListener('click', (e) => {
+    if (e.target === DOM.modalCopy) closeCopyModal();
+  });
+}
+
+if (DOM.btnCopyModalCancel) {
+  DOM.btnCopyModalCancel.addEventListener('click', closeCopyModal);
+}
+
+if (DOM.btnCopyModalExec) {
+  DOM.btnCopyModalExec.addEventListener('click', async () => {
+    const text = formatCardsForCopy(copyModalState.cards, copyModalState.prefs);
+    if (!text) {
+      alert('コピー対象の文字がありません。');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      closeCopyModal();
+      alert('コピーしました。');
+    } catch (_) {
+      alert('コピーに失敗しました。');
+    }
+  });
+}
+
 // --- 全タグ入力欄への # 自動付与（改行・2行目・IME変換対応） ---
 function applyAutoHashToValue(value, cursorPos, allowTagNashi = false) {
   let result = '';
@@ -316,7 +445,8 @@ const settingsModule = initSettingsModule({
 const shelfModule = initShelfModule({
   onTimelineUpdated: () => renderTimeline({ forceBottom: true }),
   onShelfCountChanged: () => dataManagerModule.updateStats(),
-  onCloseWings: closeAllWings
+  onCloseWings: closeAllWings,
+  onOpenCopyModal: openCopyModal
 });
 
 const dataManagerModule = initDataManagerModule({
@@ -347,7 +477,8 @@ const deskModule = initDeskModule({
     updateSelectionBar();
     await shelfModule.renderList();
     await dataManagerModule.updateStats();
-  }
+  },
+  onOpenCopyModal: openCopyModal
 });
 
 // --- 全貫通検索判定 ---
@@ -1357,6 +1488,28 @@ async function getSelectedCardsOrdered() {
   return cards;
 }
 
+if (DOM.btnDockCopy) {
+  DOM.btnDockCopy.addEventListener('click', async () => {
+    if (state.selectedIds.size === 0) return;
+    const cards = await getSelectedCardsOrdered();
+    if (cards.length === 0) return;
+    openCopyModal(cards);
+  });
+}
+
+if (DOM.btnDockDelete) {
+  DOM.btnDockDelete.addEventListener('click', async () => {
+    if (state.selectedIds.size === 0) return;
+    const cards = await getSelectedCardsOrdered();
+    if (cards.length === 0) return;
+    if (!confirm(`選択中の ${cards.length}枚 をゴミ箱へ移しますか？\n※書庫のデータ管理→ゴミ箱からいつでも戻せます。`)) return;
+    await dataManagerModule.moveCardsToTrash(cards);
+    state.selectedIds.clear();
+    updateSelectionBar();
+    await renderTimeline({ preserveScroll: true });
+  });
+}
+
 DOM.btnSelectAll.addEventListener('click', () => {
   DOM.timeline.querySelectorAll('.card').forEach(el => {
     const id = Number(el.dataset.id);
@@ -1409,7 +1562,7 @@ function openEditPanel(card) {
   state.editingCardId = card.id;
   state.batchOriginalTags.clear();
   DOM.editPanelTitle.textContent = 'カード編集';
-  DOM.editTimestampGroup.style.display = 'flex';
+  DOM.editTimestamp.style.display = '';
   DOM.editTimestamp.textContent = formatDateWithWeekday(card.id);
   DOM.editContentView.innerText = card.content;
   DOM.editMemo.disabled = false;
@@ -1430,7 +1583,7 @@ DOM.btnBatchEdit.addEventListener('click', async () => {
 
   state.editingCardId = 'batch';
   DOM.editPanelTitle.textContent = `一括編集 (${cards.length}枚)`;
-  DOM.editTimestampGroup.style.display = 'none';
+  DOM.editTimestamp.style.display = 'none';
   DOM.editTimestamp.textContent = '';
   DOM.editContentView.innerText = cards.map(c => c.content).join('\n---\n');
   DOM.editMemo.value = '※複数選択時はメモを編集できません';
@@ -1502,19 +1655,26 @@ DOM.btnSaveEdit.addEventListener('click', async () => {
 });
 
 DOM.btnCopyEdit.addEventListener('click', async () => {
-  let contentToCopy = '';
   if (state.editingCardId === 'batch') {
     const cards = await getSelectedCardsOrdered();
-    contentToCopy = cards.map(c => c.content).join('\n\n');
+    if (cards.length === 0) return;
+    openCopyModal(cards);
   } else {
-    contentToCopy = DOM.editContentView.innerText;
-  }
-
-  try {
-    await navigator.clipboard.writeText(contentToCopy);
-    alert('コピーしました。');
-  } catch (_) {
-    alert('コピーに失敗しました。');
+    const card = await getCard(state.editingCardId);
+    if (!card) return;
+    const currentTags = Array.from(new Set(
+      DOM.editTags.value
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map(t => (t.startsWith('#') ? t : '#' + t))
+    ));
+    openCopyModal([{
+      id: card.id,
+      content: card.content,
+      memo: DOM.editMemo.value,
+      tags: currentTags
+    }]);
   }
 });
 
@@ -1588,6 +1748,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   settingsModule.load();
   loadDisplayFilterState();
   loadHelperTags();
+  loadCopyPrefs();
   updateDynamicDatePlaceholders();
   renderAllHelperTagUIs();
   await initDB();
