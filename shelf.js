@@ -1,4 +1,4 @@
-/** さいきよ2 - 書庫モジュール（カード/リスト枠線区別・D&D・詳細・たてがき連携・全体バックアップ・TL戻し） */
+/** さいきよ2 - 書庫モジュール（カード/リスト枠線区別・D&D・詳細・たてがき連携・全体バックアップ・TL戻し・共通コピーモーダル連携） */
 
 import {
   saveCard,
@@ -46,7 +46,7 @@ async function shareOrDownload(jsonStr, fileName, title, text) {
   alert('ファイルとして保存しました。');
 }
 
-export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onCloseWings }) {
+export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onCloseWings, onOpenCopyModal }) {
   let currentDetailShelfId = null;
 
   const drag = {
@@ -442,7 +442,12 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
     DOM.btnShelfCopy.addEventListener('click', async () => {
       if (!currentDetailShelfId) return;
       const shelf = await getShelf(currentDetailShelfId);
-      if (!shelf || !Array.isArray(shelf.items)) return;
+      if (!shelf || !Array.isArray(shelf.items) || shelf.items.length === 0) return;
+
+      if (onOpenCopyModal) {
+        onOpenCopyModal(shelf.items);
+        return;
+      }
 
       const text = shelf.items.map(i => i.content).join('\n\n');
       try {
