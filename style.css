@@ -19,9 +19,9 @@
   --font-small: var(--ui-small);
   --font-base: var(--ui-base);
   --font-large: var(--ui-large);
-  --content-small: calc(0.78rem * var(--font-scale));
+  --content-small: calc(0.75rem * var(--font-scale));
   --content-base: calc(1rem * var(--font-scale));
-  --content-large: calc(1.25rem * var(--font-scale));
+  --content-large: calc(1.2rem * var(--font-scale));
   --line-height: 1.45;
 }
 
@@ -57,12 +57,12 @@ body[data-theme="sumi"] {
   --border-subtle: #44474C;
 }
 
-/* コンテンツ文字サイズ（5段階 1.0x〜1.4x） */
+/* コンテンツ文字サイズ（5段階：極小・小・中・大・極大） */
 body[data-size="1"] { --font-scale: 1; }
-body[data-size="2"] { --font-scale: 1.1; }
-body[data-size="3"] { --font-scale: 1.2; }
-body[data-size="4"] { --font-scale: 1.3; }
-body[data-size="5"] { --font-scale: 1.4; }
+body[data-size="2"] { --font-scale: 1.125; }
+body[data-size="3"] { --font-scale: 1.25; }
+body[data-size="4"] { --font-scale: 1.4; }
+body[data-size="5"] { --font-scale: 1.6; }
 
 /* 書体・角丸 */
 body[data-font="mincho"] {
@@ -255,10 +255,14 @@ header button {
 }
 
 .card-meta-info {
+  padding-left: 5px;
   font-size: var(--content-small);
   color: var(--muted-color);
   line-height: 1.3;
   word-break: break-all;
+}
+.card-check-wrap + .card-meta-info {
+  padding-left: 0;
 }
 
 /* --- 右下フローティング ＋ ボタン（55px × 55px 正円・B案トーンダウン） --- */
@@ -290,22 +294,22 @@ header button {
   opacity: 0.72;
 }
 
-/* --- 右端フロート選択ドック --- */
+/* --- 右端フロート選択ドック（件数なし・左右2列対応） --- */
 #selection-dock {
   position: fixed;
   right: 0;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  width: 146px;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  width: 196px;
   background: var(--footer-bg);
   backdrop-filter: blur(8px);
   border: 1px solid var(--text-color);
   border-right: none;
   border-radius: var(--radius) 0 0 var(--radius);
-  padding: 12px 10px;
+  padding: 9px 8px;
   box-shadow: -4px 4px 16px rgba(0, 0, 0, 0.2);
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 7px;
   z-index: 220;
   transform: translateX(115%);
   transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -315,17 +319,15 @@ header button {
   transform: translateX(0);
   pointer-events: auto;
 }
-.dock-count {
-  text-align: center;
-  font-size: var(--ui-base);
-  font-weight: bold;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--text-color);
+.dock-row {
+  display: flex;
+  gap: 6px;
+  width: 100%;
 }
 .dock-btn {
   width: 100%;
-  min-height: 46px;
-  padding: 8px 6px;
+  min-height: 44px;
+  padding: 6px 6px;
   font-size: var(--ui-base);
   font-weight: bold;
   font-family: inherit;
@@ -333,6 +335,12 @@ header button {
   border-radius: var(--radius);
   cursor: pointer;
   white-space: nowrap;
+}
+.dock-row .dock-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 4px;
+  font-size: var(--ui-small);
 }
 .dock-btn.primary {
   background: var(--text-color);
@@ -346,18 +354,15 @@ header button {
   background: var(--bg-color);
   color: var(--text-color);
 }
-.dock-btn-cancel {
-  margin-top: 4px;
-}
 
-/* --- せり上がる入力コンソール（透過浮遊・入力文字サイズ 18px 固定） --- */
+/* --- せり上がる入力コンソール（透過浮遊・本文22px・スリム余白） --- */
 #console-area {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
   background: transparent;
-  padding: 10px 10px calc(16px + env(safe-area-inset-bottom, 0px)) 10px;
+  padding: 6px 6px calc(8px + env(safe-area-inset-bottom, 0px)) 6px;
   box-shadow: none;
   border-top: none;
   pointer-events: none;
@@ -366,7 +371,7 @@ header button {
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 #console-area.open {
   transform: translateY(0);
@@ -376,9 +381,9 @@ header button {
   width: 100%;
   min-height: 44px;
   max-height: 35vh;
-  padding: 8px 10px;
-  font-size: 18px;
-  line-height: 1.4;
+  padding: 6px 9px;
+  font-size: 22px;
+  line-height: 1.35;
   font-family: inherit;
   color: var(--text-color);
   background: var(--bg-color);
@@ -398,13 +403,13 @@ header button {
 
 .console-bottom {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   align-items: center;
   pointer-events: none;
 }
 .console-btn-icon {
-  width: 56px;
-  height: 45px;
+  width: 54px;
+  height: 44px;
   flex-shrink: 0;
   padding: 0;
   font-weight: bold;
@@ -436,8 +441,8 @@ header button {
 }
 #input-tags {
   flex: 1;
-  height: 45px;
-  padding: 10px;
+  height: 44px;
+  padding: 9px 10px;
   line-height: 1.25;
   font-size: 16px;
   font-family: inherit;
@@ -599,6 +604,7 @@ header button {
   background: var(--bg-color);
   border: 1px solid var(--text-color);
   border-radius: var(--radius);
+  resize: none;
 }
 .tag-filter-textarea {
   height: 70px;
@@ -865,12 +871,23 @@ header button {
   border: 1px solid var(--text-color);
   border-radius: var(--radius);
   margin-bottom: 8px;
-  resize: vertical;
+  resize: none;
+  overflow-y: auto;
 }
 .dm-textarea-prose {
   font-family: inherit;
   font-size: var(--content-base);
   line-height: 1.55;
+}
+.auto-grow-textarea {
+  resize: none;
+  field-sizing: content;
+  min-height: calc(1.55em * 2 + 18px);
+  max-height: 32vh;
+  overflow-y: auto;
+}
+#input-bulk-text.auto-grow-textarea {
+  min-height: calc(1.55em * 4 + 18px);
 }
 .dm-full-input {
   width: 100%;
@@ -924,13 +941,17 @@ header button {
 .color-swatch-input::-webkit-color-swatch { border: none; }
 
 /* --- カード編集パネル --- */
-.edit-meta-box {
-  width: 100%;
-  padding: 9px 10px;
+.edit-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.edit-timestamp-inline {
   font-size: var(--ui-small);
-  border: 1px solid var(--text-color);
-  border-radius: var(--radius);
-  background: var(--header-bg);
+  color: var(--muted-color);
+  text-align: right;
+  white-space: nowrap;
 }
 .edit-readonly {
   background: var(--surface-bg);
@@ -938,7 +959,6 @@ header button {
   border: 1px solid var(--text-color);
   border-radius: var(--radius);
   padding: 10px;
-  margin-bottom: 14px;
   font-size: var(--content-base);
   line-height: var(--line-height);
   white-space: pre-wrap;
@@ -959,13 +979,17 @@ header button {
   width: 100%;
   padding: 10px;
   font-size: var(--content-base);
+  line-height: 1.5;
   font-family: inherit;
   color: var(--text-color);
   background: var(--surface-bg);
   border: 1px solid var(--text-color);
   border-radius: var(--radius);
-  resize: vertical;
-  min-height: 76px;
+  resize: none;
+  min-height: calc(1.5em * 2 + 22px);
+  max-height: 35vh;
+  overflow-y: auto;
+  field-sizing: content;
 }
 .edit-hint {
   font-size: var(--ui-small);
@@ -1025,6 +1049,43 @@ header button {
 #btn-save-edit {
   background: var(--text-color);
   color: var(--bg-color);
+}
+
+/* --- 共通コピー選択モーダル（B案） --- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+.modal-box {
+  width: 100%;
+  max-width: 320px;
+  background: var(--bg-color);
+  color: var(--text-color);
+  border: 1px solid var(--text-color);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+}
+.modal-title {
+  margin: 0 0 6px 0;
+  font-size: var(--ui-base);
+}
+.copy-option-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.modal-actions {
+  display: flex;
+  gap: 8px;
 }
 
 /* --- 書庫一覧＆D&D（枠線・色でカードとリストを視覚区別） --- */
@@ -1461,6 +1522,7 @@ header button {
   color: var(--text-color);
   border: 1px solid var(--text-color);
   border-radius: var(--radius);
+  resize: none;
 }
 .auth-btn-row {
   display: flex;
