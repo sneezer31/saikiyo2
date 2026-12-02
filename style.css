@@ -19,10 +19,10 @@
   --font-small: var(--ui-small);
   --font-base: var(--ui-base);
   --font-large: var(--ui-large);
-  --content-small: calc(0.75rem * var(--font-scale));
-  --content-base: calc(1rem * var(--font-scale));
-  --content-large: calc(1.2rem * var(--font-scale));
-  --line-height: 1.45;
+  --content-small: 0.8rem;
+  --content-base: 1rem;
+  --content-large: 1.2rem;
+  --line-height: 1.5;
 }
 
 /* テーマプリセット */
@@ -58,11 +58,11 @@ body[data-theme="sumi"] {
 }
 
 /* コンテンツ文字サイズ（5段階：極小・小・中・大・極大） */
-body[data-size="1"] { --font-scale: 1; }
-body[data-size="2"] { --font-scale: 1.125; }
-body[data-size="3"] { --font-scale: 1.25; }
-body[data-size="4"] { --font-scale: 1.4; }
-body[data-size="5"] { --font-scale: 1.6; }
+body[data-size="1"] { --font-scale: 1;     --content-small: 0.8rem;  --content-base: 1rem;     --content-large: 1.2rem; }
+body[data-size="2"] { --font-scale: 1.125; --content-small: 0.9rem;  --content-base: 1.125rem; --content-large: 1.35rem; }
+body[data-size="3"] { --font-scale: 1.25;  --content-small: 1rem;    --content-base: 1.25rem;  --content-large: 1.5rem; }
+body[data-size="4"] { --font-scale: 1.4;   --content-small: 1.12rem; --content-base: 1.4rem;   --content-large: 1.68rem; }
+body[data-size="5"] { --font-scale: 1.6;   --content-small: 1.28rem; --content-base: 1.6rem;   --content-large: 1.92rem; }
 
 /* 書体・角丸 */
 body[data-font="mincho"] {
@@ -214,7 +214,7 @@ header button {
   border-radius: var(--radius);
   font-size: var(--content-small);
   color: var(--text-color);
-  line-height: 1.4;
+  line-height: var(--line-height);
   white-space: pre-wrap;
   word-break: break-all;
 }
@@ -226,27 +226,31 @@ header button {
   min-height: 28px;
 }
 .card-check-wrap {
-  margin-right: 4px;
+  margin-right: -6px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  flex-shrink: 0;
 }
 .card-check {
   appearance: none;
   -webkit-appearance: none;
+  position: relative;
+  z-index: 1;
   width: 38px;
   height: 38px;
   margin: 0;
+  padding-left: 5px;
   cursor: pointer;
   outline: none;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   touch-action: manipulation;
 }
 .card-check::before {
   content: "□";
-  font-size: 1.4rem;
+  font-size: var(--content-small);
   color: var(--text-color);
   line-height: 1;
 }
@@ -355,14 +359,14 @@ header button {
   color: var(--text-color);
 }
 
-/* --- せり上がる入力コンソール（透過浮遊・本文22px・スリム余白） --- */
+/* --- せり上がる入力コンソール（透過浮遊・イフリート21号準拠・55px正円ボタン） --- */
 #console-area {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
   background: transparent;
-  padding: 6px 6px calc(8px + env(safe-area-inset-bottom, 0px)) 6px;
+  padding: 6px 10px calc(15px + env(safe-area-inset-bottom, 0px)) 10px;
   box-shadow: none;
   border-top: none;
   pointer-events: none;
@@ -371,7 +375,7 @@ header button {
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 #console-area.open {
   transform: translateY(0);
@@ -379,11 +383,11 @@ header button {
 
 #input-content {
   width: 100%;
-  min-height: 44px;
+  min-height: 52px;
   max-height: 35vh;
-  padding: 6px 9px;
-  font-size: 22px;
-  line-height: 1.35;
+  padding: 10px;
+  font-size: 20px;
+  line-height: 1.5;
   font-family: inherit;
   color: var(--text-color);
   background: var(--bg-color);
@@ -403,19 +407,19 @@ header button {
 
 .console-bottom {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   align-items: center;
   pointer-events: none;
 }
 .console-btn-icon {
-  width: 54px;
-  height: 44px;
+  width: 55px;
+  height: 55px;
   flex-shrink: 0;
   padding: 0;
   font-weight: bold;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-family: inherit;
-  border-radius: var(--radius);
+  border-radius: 50%;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   cursor: pointer;
   display: flex;
@@ -441,10 +445,10 @@ header button {
 }
 #input-tags {
   flex: 1;
-  height: 44px;
-  padding: 9px 10px;
-  line-height: 1.25;
-  font-size: 16px;
+  height: 50px;
+  padding: 10px 12px;
+  line-height: 1.5;
+  font-size: 18px;
   font-family: inherit;
   color: var(--text-color);
   background: var(--header-bg);
@@ -609,7 +613,7 @@ header button {
 .tag-filter-textarea {
   height: 70px;
   padding: 7px 10px;
-  line-height: 1.45;
+  line-height: 1.5;
   resize: none;
   overflow-y: auto;
 }
@@ -747,6 +751,10 @@ header button {
   display: flex;
   gap: 8px;
 }
+.seg-group:has([data-config-size]) {
+  gap: 6px;
+  align-items: stretch;
+}
 .seg-grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -774,6 +782,17 @@ header button {
   background: var(--text-color);
   color: var(--bg-color);
 }
+.seg-btn[data-config-size] {
+  flex: 1 1 auto;
+  padding: 6px 4px;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.seg-btn[data-config-size="1"] { font-size: 1rem; }
+.seg-btn[data-config-size="2"] { font-size: 1.125rem; }
+.seg-btn[data-config-size="3"] { font-size: 1.25rem; }
+.seg-btn[data-config-size="4"] { font-size: 1.4rem; }
+.seg-btn[data-config-size="5"] { font-size: 1.6rem; }
 
 .filter-chip-group {
   display: flex;
@@ -877,17 +896,17 @@ header button {
 .dm-textarea-prose {
   font-family: inherit;
   font-size: var(--content-base);
-  line-height: 1.55;
+  line-height: 1.5;
 }
 .auto-grow-textarea {
   resize: none;
   field-sizing: content;
-  min-height: calc(1.55em * 2 + 18px);
+  min-height: calc(1.5em * 2 + 18px);
   max-height: 32vh;
   overflow-y: auto;
 }
 #input-bulk-text.auto-grow-textarea {
-  min-height: calc(1.55em * 4 + 18px);
+  min-height: calc(1.5em * 4 + 18px);
 }
 .dm-full-input {
   width: 100%;
@@ -1265,7 +1284,7 @@ header button {
   flex: 1;
   min-width: 0;
   font-size: var(--content-small);
-  line-height: 1.4;
+  line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-all;
 }
