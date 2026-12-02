@@ -417,9 +417,9 @@ header button {
   flex-shrink: 0;
   padding: 0;
   font-weight: bold;
-  font-size: 0.95rem;
+  font-size: 1.2rem;    /* 変更：0.95rem → 1.2rem（約19.2px） */
   font-family: inherit;
-  border-radius: 50%;
+  border-radius: 12px;  /* 変更：50% → 12px（角丸正方形） */
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   cursor: pointer;
   display: flex;
@@ -428,6 +428,7 @@ header button {
   white-space: nowrap;
   pointer-events: auto;
 }
+
 #btn-search {
   background: var(--header-bg);
   color: var(--text-color);
