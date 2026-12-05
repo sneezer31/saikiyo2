@@ -1,4 +1,4 @@
-/** さいきよ2 - メイン司令塔（常時ヘッダー / 表示条件記憶・非表示タグ・全貫通検索・タイムマシン一時解除 / 工房 / 内蔵机 / 共通コピーモーダル） */
+/** さいきよ2 - メイン司令塔（常時ヘッダー / 表示条件記憶・非表示タグ・全貫通検索・タイムマシン一時解除 / 工房 / 書庫backup統合 / 内蔵机 / 共通コピーモーダル / #うみべり受け口） */
 
 import {
   initDB,
@@ -19,6 +19,8 @@ const SCROLL_POS_KEY = 'saikiyo2_scroll_pos';
 const DISPLAY_FILTER_KEY = 'saikiyo2_display_filter';
 const HELPER_TAGS_KEY = 'saikiyo2_helper_tags';
 const COPY_PREFS_KEY = 'saikiyo2_copy_prefs';
+const UMI_IMPORT_KEY = 'saikiyo2_import_umiberi';
+const UMI_IMPORT_TAG = '#うみべり';
 const LEGACY_DEFAULT_HELPER_TAGS = ['#メモ', '#控', '#保留', '#済'];
 const DEFAULT_HELPER_TAGS = ['#作品', '#アーカイブ', '#既発表', '#未発表', '#メモ', '#日記'];
 const TAG_NASHI_LABEL = 'タグなし';
@@ -110,6 +112,7 @@ const DOM = {
   tagEditAdd: document.getElementById('tag-edit-add'),
   btnTagAdd: document.getElementById('btn-tag-add'),
   tagEditActiveList: document.getElementById('tag-edit-active-list'),
+  // 書庫 backup 内・部分バックアップ
   btnJsonTargetDisplayed: document.getElementById('btn-json-target-displayed'),
   btnJsonTargetSelected: document.getElementById('btn-json-target-selected'),
   workshopExportFilename: document.getElementById('workshop-export-filename'),
@@ -231,6 +234,44 @@ function saveHelperTags() {
   try {
     localStorage.setItem(HELPER_TAGS_KEY, JSON.stringify(state.helperTags));
   } catch (_) {}
+}
+
+// --- うみべりからの1首受け口（#うみべり強制付与） ---
+async function consumeUmiImport() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(UMI_IMPORT_KEY);
+    if (raw !== null) localStorage.removeItem(UMI_IMPORT_KEY);
+  } catch (_) {
+    return false;
+  }
+  if (!raw) return false;
+
+  let content = '';
+  let memo = '';
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && typeof parsed.content === 'string') {
+      content = parsed.content.trim();
+      memo = typeof parsed.memo === 'string' ? parsed.memo.trim() : '';
+    } else {
+      content = String(raw).trim();
+    }
+  } catch (_) {
+    content = String(raw).trim();
+  }
+
+  if (!content) return false;
+
+  const now = Date.now();
+  await saveCard({
+    id: now,
+    content,
+    memo,
+    tags: [UMI_IMPORT_TAG],
+    lastupdated: now
+  });
+  return true;
 }
 
 // --- 共通コピー選択モーダル（B案：日時・本文・メモ・タグのON/OFF記憶） ---
@@ -556,6 +597,11 @@ async function openWing(wingName) {
     await renderDisplayPanel();
   } else if (wingName === 'shelf') {
     DOM.panelShelf.classList.add('active');
+    updateDynamicDatePlaceholders();
+    updatePartialBackupTargetLabels(state.lastRenderedIds.length);
+    document.querySelectorAll('[data-json-target]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.jsonTarget === state.jsonExportTarget);
+    });
     await shelfModule.open();
     await dataManagerModule.updateStats();
   }
@@ -943,8 +989,6 @@ function updatePartialBackupTargetLabels(displayedCount) {
 
 // --- 表示パネル描画（期間・タグ・非表示タグ・工房） ---
 async function renderDisplayPanel() {
-  updateDynamicDatePlaceholders();
-
   const allCards = await loadAllCards();
   const filtered = filterCards(allCards);
 
@@ -1013,10 +1057,6 @@ async function renderDisplayPanel() {
 
   document.querySelectorAll('[data-tag-edit-scope]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tagEditScope === state.tagEditScope);
-  });
-
-  document.querySelectorAll('[data-json-target]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.jsonTarget === state.jsonExportTarget);
   });
 
   // 工房・すでにつけたタグを書き換える：対象範囲内の使用中タグ一覧
@@ -1266,7 +1306,7 @@ DOM.btnTagAdd.addEventListener('click', async () => {
   alert(`タグを追加しました (${updated.length}枚)。`);
 });
 
-// --- 工房：部分バックアップ（表示中／選択中のカードを .txt で保存・共有） ---
+// --- 書庫 backup：部分バックアップ（表示中／選択中のカードを .txt で保存・共有） ---
 document.querySelectorAll('[data-json-target]').forEach(btn => {
   btn.addEventListener('click', () => {
     state.jsonExportTarget = btn.dataset.jsonTarget;
@@ -1502,7 +1542,7 @@ if (DOM.btnDockDelete) {
     if (state.selectedIds.size === 0) return;
     const cards = await getSelectedCardsOrdered();
     if (cards.length === 0) return;
-    if (!confirm(`選択中の ${cards.length}枚 をゴミ箱へ移しますか？\n※書庫のデータ管理→ゴミ箱からいつでも戻せます。`)) return;
+    if (!confirm(`選択中の ${cards.length}枚 をゴミ箱へ移しますか？\n※書庫の取り込み→ゴミ箱からいつでも戻せます。`)) return;
     await dataManagerModule.moveCardsToTrash(cards);
     state.selectedIds.clear();
     updateSelectionBar();
@@ -1726,13 +1766,13 @@ DOM.btnDeleteEdit.addEventListener('click', async () => {
   if (state.editingCardId === 'batch') {
     const cards = await getSelectedCardsOrdered();
     if (cards.length === 0) return;
-    if (!confirm(`選択中の ${cards.length}枚 をゴミ箱へ移しますか？\n※書庫のデータ管理→ゴミ箱からいつでも戻せます。`)) return;
+    if (!confirm(`選択中の ${cards.length}枚 をゴミ箱へ移しますか？\n※書庫の取り込み→ゴミ箱からいつでも戻せます。`)) return;
     await dataManagerModule.moveCardsToTrash(cards);
     state.selectedIds.clear();
   } else {
     const card = await getCard(state.editingCardId);
     if (!card) return;
-    if (!confirm('このカードをゴミ箱へ移しますか？\n※書庫のデータ管理→ゴミ箱からいつでも戻せます。')) return;
+    if (!confirm('このカードをゴミ箱へ移しますか？\n※書庫の取り込み→ゴミ箱からいつでも戻せます。')) return;
     await dataManagerModule.moveCardsToTrash([card]);
     state.selectedIds.delete(card.id);
   }
@@ -1754,10 +1794,14 @@ window.addEventListener('DOMContentLoaded', async () => {
   await initDB();
   await dataManagerModule.migrateLegacyTrash();
 
+  const importedFromUmi = await consumeUmiImport();
+
   adjustTimelinePadding({ allowAutoScroll: false });
   await renderTimeline({ forceBottom: true });
 
-  if (!hasActiveFilter()) {
+  if (importedFromUmi) {
+    alert(`うみべりから1首受け取りました（${UMI_IMPORT_TAG}）。`);
+  } else if (!hasActiveFilter()) {
     const savedScroll = localStorage.getItem(SCROLL_POS_KEY);
     if (savedScroll !== null) {
       const pos = parseInt(savedScroll, 10);
