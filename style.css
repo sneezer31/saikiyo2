@@ -359,7 +359,7 @@ header button {
   color: var(--text-color);
 }
 
-/* --- せり上がる入力コンソール（透過浮遊・イフリート21号準拠・55px正円ボタン） --- */
+/* --- せり上がる入力コンソール（透過浮遊・イフリート21号準拠・55px角丸ボタン） --- */
 #console-area {
   position: fixed;
   bottom: 0;
@@ -417,9 +417,9 @@ header button {
   flex-shrink: 0;
   padding: 0;
   font-weight: bold;
-  font-size: 1.2rem;    /* 変更：0.95rem → 1.2rem（約19.2px） */
+  font-size: 1.2rem;
   font-family: inherit;
-  border-radius: 12px;  /* 変更：50% → 12px（角丸正方形） */
+  border-radius: 12px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   cursor: pointer;
   display: flex;
@@ -520,6 +520,9 @@ header button {
   font-weight: bold;
   margin-bottom: 14px;
 }
+#data-stats {
+  display: none;
+}
 
 /* --- 四角枠コンテナ＆折りたたみ --- */
 .panel-box {
@@ -595,6 +598,38 @@ header button {
   cursor: pointer;
   font-size: var(--ui-small);
   font-weight: bold;
+}
+
+/* --- 全体バックアップ「的」ボタン --- */
+.backup-target-btn {
+  width: calc(100% - 4px);
+  margin-bottom: 4px;
+  padding: 18px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--text-color);
+  color: var(--bg-color);
+  border: 1px solid var(--text-color);
+  border-radius: var(--radius);
+  box-shadow: 4px 4px 0 var(--bg-color), 4px 4px 0 1px var(--text-color);
+  font-family: inherit;
+  cursor: pointer;
+}
+.backup-target-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--bg-color), 2px 2px 0 1px var(--text-color);
+}
+.backup-target-icon {
+  display: block;
+  flex-shrink: 0;
+}
+.backup-target-label {
+  font-size: var(--ui-base);
+  font-weight: bold;
+  letter-spacing: 0.04em;
 }
 
 /* --- 入力・ボタン共通 --- */
@@ -1108,7 +1143,7 @@ header button {
   gap: 8px;
 }
 
-/* --- 書庫一覧＆D&D（枠線・色でカードとリストを視覚区別） --- */
+/* --- 書庫一覧＆D&D（同一2層ハードシャドウ＋背景色でカード/リスト区別） --- */
 #panel-shelf,
 #shelf-list {
   overflow-anchor: none;
@@ -1117,7 +1152,8 @@ header button {
 #shelf-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
+  padding: 2px 5px 5px 0;
 }
 .shelf-empty {
   color: var(--muted-color);
@@ -1131,16 +1167,16 @@ header button {
   gap: 10px;
   padding: 11px 10px;
   background: var(--bg-color);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--text-color);
   border-radius: var(--radius);
+  box-shadow: 4px 4px 0 var(--bg-color), 4px 4px 0 1px var(--text-color);
   user-select: none;
   -webkit-user-select: none;
   transition: none !important;
 }
 .shelf-row.is-list {
-  border: 2px solid var(--text-color);
-  border-left-width: 6px;
   background: var(--header-bg);
+  box-shadow: 4px 4px 0 var(--header-bg), 4px 4px 0 1px var(--text-color);
 }
 .shelf-row.dragging {
   position: fixed;
@@ -1149,6 +1185,7 @@ header button {
   z-index: 1000;
   background: var(--surface-bg);
   border: 2px solid var(--text-color);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
 }
 .shelf-placeholder {
   background: var(--header-bg);
