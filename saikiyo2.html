@@ -199,7 +199,7 @@
       </section>
     </div>
 
-    <!-- 折りたたみ：工房（ヘルプタグ制作・タグ書き換え・部分バックアップ） -->
+    <!-- 折りたたみ：工房（ヘルプタグ制作・タグ書き換え） -->
     <details id="fold-workshop" class="panel-fold">
       <summary class="panel-fold-summary">工房</summary>
       <div class="panel-fold-body">
@@ -242,24 +242,6 @@
             <summary>使用中のタグ一覧（タップで対象タグへ入力）</summary>
             <div id="tag-edit-active-list" class="filter-chip-group" style="margin-top: 10px;"></div>
           </details>
-        </section>
-
-        <section class="box-section">
-          <h3>部分バックアップ</h3>
-          <p class="dm-desc">表示中、または選択中のカードだけを自分宛にテキストファイルで送って、メールサーバーをクラウドとして使います。</p>
-          <div class="seg-group" style="margin-bottom: 10px;">
-            <button type="button" id="btn-json-target-displayed" class="seg-btn active" data-json-target="displayed">表示中 (0)</button>
-            <button type="button" id="btn-json-target-selected" class="seg-btn" data-json-target="selected">選択中 (0)</button>
-          </div>
-          <div class="dm-clean-block">
-            <label for="workshop-export-filename">ファイル名（任意）</label>
-            <textarea id="workshop-export-filename" class="wing-input single-line-input dm-full-input" rows="1"></textarea>
-            <p id="workshop-export-filename-hint" class="dm-desc" style="margin-bottom: 0;">空欄だと 20261202_1657.txt のように日付になります。</p>
-          </div>
-          <div class="dm-btn-row">
-            <button type="button" id="btn-workshop-export-share" class="dm-btn primary">共有で自分に送る</button>
-            <button type="button" id="btn-workshop-export-file" class="dm-btn secondary">ダウンロードに送る</button>
-          </div>
         </section>
       </div>
     </details>
@@ -372,77 +354,110 @@
     </details>
   </div>
 
-  <!-- 右：書庫パネル（上段：全体バックアップ＆書庫 ／ 下段：データ管理） -->
+  <!-- 右：書庫パネル（初期閉の3折りたたみ：書棚 / backup / 取り込み） -->
   <div id="panel-shelf" class="panel panel-wing">
     <div id="shelf-list-view">
       <div class="panel-header">
         <h2>書庫</h2>
       </div>
 
-      <!-- 上段：全体バックアップ＆書庫 -->
-      <div class="panel-box">
-        <section class="box-section">
-          <h3>全体バックアップ</h3>
-          <p class="dm-desc">全データを自分宛にテキストファイルで送って、メールサーバーをクラウドとして使います。盗作問題を解決します。</p>
-          <div class="dm-clean-block">
-            <label for="shelf-export-filename">ファイル名（任意）</label>
-            <textarea id="shelf-export-filename" class="wing-input single-line-input dm-full-input" rows="1"></textarea>
-            <p id="shelf-export-filename-hint" class="dm-desc" style="margin-bottom: 0;">空欄だと 20261202_1657.txt のように日付になります。</p>
-          </div>
-          <div class="dm-btn-row">
-            <button type="button" id="btn-export-share" class="dm-btn primary">共有で自分に送る</button>
-            <button type="button" id="btn-export-file" class="dm-btn secondary">ダウンロードに送る</button>
-          </div>
-        </section>
+      <div id="data-stats" class="panel-status-bar">集計中...</div>
 
-        <section class="box-section">
-          <h3>保管中（細枠：カード ／ 太枠：リスト）</h3>
-          <p class="dm-desc">タイムラインは消えません。ここにはコピーを保管します。</p>
+      <!-- 1. 書棚 -->
+      <details id="fold-shelf-books" class="panel-fold">
+        <summary class="panel-fold-summary">書棚</summary>
+        <div class="panel-fold-body">
+          <p class="dm-desc">タイムラインは消えません。ここにはコピーを保管します（カード：薄／リスト：濃）。</p>
           <div id="shelf-list"></div>
-        </section>
-      </div>
+        </div>
+      </details>
 
-      <!-- 下段：データ管理 -->
-      <div class="panel-box">
-        <h3 class="box-title-large">データ管理</h3>
-        <div id="data-stats" class="panel-status-bar">集計中...</div>
-
-        <section class="box-section">
-          <h3>ファイル取り込み（差分）</h3>
-          <p class="dm-desc">既存のカードは消さず、未登録のIDだけ取り込みます（初代形式対応・ステータスはすべてタグ化）。</p>
-          <div class="dm-btn-row">
-            <button type="button" id="btn-import-file" class="dm-btn secondary">ファイルを選択 (.txt / .json)</button>
-            <input type="file" id="input-import-file" accept=".txt,.json,text/plain,application/json" style="display: none;">
-          </div>
-        </section>
-
-        <section class="box-section">
-          <h3>テキスト取り込み（差分）</h3>
-          <p class="dm-desc">1行空きで別カードとして取り込みます。すでに同じ本文があるカードはスキップします。</p>
-          <textarea id="input-bulk-text" class="dm-textarea dm-textarea-prose auto-grow-textarea" rows="4" placeholder="1枚目&#10;&#10;2枚目&#10;&#10;3枚目"></textarea>
-          <textarea id="input-bulk-tags" class="wing-input single-line-input dm-full-input" rows="1" placeholder="タグは空白区切り（任意）"></textarea>
-          <button type="button" id="btn-bulk-import" class="dm-btn primary full-width">テキスト取り込み</button>
-        </section>
-
-        <section class="box-section">
-          <h3>重複整理</h3>
-          <p class="dm-desc">本文・タグ・メモが完全一致する重複を検出し、古いIDを残して新しい方だけをゴミ箱へ移します。</p>
-          <button type="button" id="btn-dedupe-cards" class="dm-btn secondary full-width">重複を検出して整理</button>
-        </section>
-
-        <section class="box-section">
-          <details id="fold-trash" class="sub-fold">
-            <summary>ゴミ箱</summary>
-            <div style="margin-top: 10px;">
-              <p class="dm-desc">削除したカードの隔離場所です。戻すボタンで元のIDのままタイムラインへ復帰できます。</p>
-              <div id="trash-list" class="trash-list"></div>
-              <div class="dm-btn-row" style="margin-top: 10px;">
-                <button type="button" id="btn-trash-empty" class="dm-btn danger-flex">バックアップしてゴミ箱を空にする</button>
-              </div>
+      <!-- 2. backup（全体バックアップ＋部分バックアップ） -->
+      <details id="fold-shelf-backup" class="panel-fold">
+        <summary class="panel-fold-summary">backup</summary>
+        <div class="panel-fold-body">
+          <section class="box-section">
+            <h3>全体バックアップ</h3>
+            <p class="dm-desc">全データを自分宛にテキストファイルで送って、メールサーバーをクラウドとして使います。盗作問題を解決します。</p>
+            <div class="dm-clean-block">
+              <label for="shelf-export-filename">ファイル名（任意）</label>
+              <textarea id="shelf-export-filename" class="wing-input single-line-input dm-full-input" rows="1"></textarea>
+              <p id="shelf-export-filename-hint" class="dm-desc" style="margin-bottom: 0;">空欄だと 20261205_1313.txt のように日付になります。</p>
             </div>
-          </details>
-        </section>
-      </div>
+            <button type="button" id="btn-export-share" class="backup-target-btn">
+              <svg class="backup-target-icon" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+                <circle cx="32" cy="32" r="27" fill="none" stroke="currentColor" stroke-width="3.5"></circle>
+                <circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" stroke-width="3.5"></circle>
+                <circle cx="32" cy="32" r="9" fill="currentColor"></circle>
+              </svg>
+              <span class="backup-target-label">共有で自分に送る</span>
+            </button>
+            <div class="dm-btn-row" style="margin-top: 10px; margin-bottom: 0;">
+              <button type="button" id="btn-export-file" class="dm-btn secondary full-width">ダウンロードに送る</button>
+            </div>
+          </section>
+
+          <section class="box-section">
+            <h3>部分バックアップ</h3>
+            <p class="dm-desc">表示中、または選択中のカードだけを自分宛にテキストファイルで送って、メールサーバーをクラウドとして使います。</p>
+            <div class="seg-group" style="margin-bottom: 10px;">
+              <button type="button" id="btn-json-target-displayed" class="seg-btn active" data-json-target="displayed">表示中 (0)</button>
+              <button type="button" id="btn-json-target-selected" class="seg-btn" data-json-target="selected">選択中 (0)</button>
+            </div>
+            <div class="dm-clean-block">
+              <label for="workshop-export-filename">ファイル名（任意）</label>
+              <textarea id="workshop-export-filename" class="wing-input single-line-input dm-full-input" rows="1"></textarea>
+              <p id="workshop-export-filename-hint" class="dm-desc" style="margin-bottom: 0;">空欄だと 20261205_1313.txt のように日付になります。</p>
+            </div>
+            <div class="dm-btn-row" style="margin-bottom: 0;">
+              <button type="button" id="btn-workshop-export-share" class="dm-btn primary">共有で自分に送る</button>
+              <button type="button" id="btn-workshop-export-file" class="dm-btn secondary">ダウンロードに送る</button>
+            </div>
+          </section>
+        </div>
+      </details>
+
+      <!-- 3. 取り込み -->
+      <details id="fold-shelf-import" class="panel-fold">
+        <summary class="panel-fold-summary">取り込み</summary>
+        <div class="panel-fold-body">
+          <section class="box-section">
+            <h3>ファイル取り込み（差分）</h3>
+            <p class="dm-desc">既存のカードは消さず、未登録のIDだけ取り込みます（初代形式対応・ステータスはすべてタグ化）。</p>
+            <div class="dm-btn-row" style="margin-bottom: 0;">
+              <button type="button" id="btn-import-file" class="dm-btn secondary">ファイルを選択 (.txt / .json)</button>
+              <input type="file" id="input-import-file" accept=".txt,.json,text/plain,application/json" style="display: none;">
+            </div>
+          </section>
+
+          <section class="box-section">
+            <h3>テキスト取り込み（差分）</h3>
+            <p class="dm-desc">1行空きで別カードとして取り込みます。すでに同じ本文があるカードはスキップします。</p>
+            <textarea id="input-bulk-text" class="dm-textarea dm-textarea-prose auto-grow-textarea" rows="4" placeholder="1枚目&#10;&#10;2枚目&#10;&#10;3枚目"></textarea>
+            <textarea id="input-bulk-tags" class="wing-input single-line-input dm-full-input" rows="1" placeholder="タグは空白区切り（任意）"></textarea>
+            <button type="button" id="btn-bulk-import" class="dm-btn primary full-width">テキスト取り込み</button>
+          </section>
+
+          <section class="box-section">
+            <h3>重複整理</h3>
+            <p class="dm-desc">本文・タグ・メモが完全一致する重複を検出し、古いIDを残して新しい方だけをゴミ箱へ移します。</p>
+            <button type="button" id="btn-dedupe-cards" class="dm-btn secondary full-width">重複を検出して整理</button>
+          </section>
+
+          <section class="box-section">
+            <details id="fold-trash" class="sub-fold">
+              <summary>ゴミ箱</summary>
+              <div style="margin-top: 10px;">
+                <p class="dm-desc">削除したカードの隔離場所です。戻すボタンで元のIDのままタイムラインへ復帰できます。</p>
+                <div id="trash-list" class="trash-list"></div>
+                <div class="dm-btn-row" style="margin-top: 10px; margin-bottom: 0;">
+                  <button type="button" id="btn-trash-empty" class="dm-btn danger-flex">バックアップしてゴミ箱を空にする</button>
+                </div>
+              </div>
+            </details>
+          </section>
+        </div>
+      </details>
     </div>
 
     <!-- 書庫：詳細ビュー -->
