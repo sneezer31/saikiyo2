@@ -1,11 +1,14 @@
-/** さいきよ2 - 内蔵 机モジュール（独立スクロール・穏やかエッジスクロール・右フリック仮の戻す箱・共通コピーモーダル連携） */
+/** さいきよ2 - 内蔵 机モジュール（横書き固定・設定の書体/折り返し連動・右フリック仮の戻す箱・共通コピーモーダル連携） */
 
 import { saveShelf } from './db.js';
 
-const PREFS_KEY = 'saikiyo2_rensaku_prefs';
-
-export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCards, onCloseDesk } = {}) {
-  let prefs = { font: 'gothic', direction: 'horizontal', wrap: 'false' };
+export function initDeskModule({
+  onSavedToShelf,
+  onOpenCopyModal,
+  onDeselectCards,
+  onCloseDesk,
+  getOneLine
+} = {}) {
   let deckCards = [];      // 机に持ち込まれている全カード（並び順保持）
   let trayCardIds = [];    // 仮の戻す箱に入っているカードID（未確定のまま保持）
   let orderedCards = [];   // 仕上げ画面へ渡した確定リスト
@@ -20,13 +23,9 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
     startX: 0,
     startY: 0,
     origLeft: 0,
-    origTop: 0,
-    offsetX: 0,
     offsetY: 0,
-    lastX: 0,
     lastY: 0,
     lastMoveTime: 0,
-    speedX: 0,
     speedY: 0,
     lastFrameTime: 0,
     rafId: null
@@ -39,9 +38,6 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
     sortArea: document.getElementById('desk-sort-area'),
     scrollbar: document.getElementById('desk-custom-scrollbar'),
     thumb: document.getElementById('desk-custom-thumb'),
-    btnFont: document.getElementById('desk-toggle-font'),
-    btnDir: document.getElementById('desk-toggle-dir'),
-    btnWrap: document.getElementById('desk-toggle-wrap'),
     btnToFinish: document.getElementById('desk-btn-to-finish'),
     previewArea: document.getElementById('desk-preview-area'),
     inputTitle: document.getElementById('desk-shelf-title'),
@@ -55,33 +51,15 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
     btnTrayRemove: document.getElementById('btn-desk-tray-remove')
   };
 
-  function loadPrefs() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(PREFS_KEY));
-      if (saved) prefs = { ...prefs, ...saved };
-    } catch (_) {}
-    updateToggleLabels();
+  function isOneLineEnabled() {
+    return Boolean(getOneLine && getOneLine());
   }
 
-  function savePrefs() {
-    try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-    } catch (_) {}
-  }
-
-  function updateToggleLabels() {
-    if (DOM.btnFont) DOM.btnFont.textContent = prefs.font === 'mincho' ? '明朝' : 'ゴシック';
-    if (DOM.btnDir) DOM.btnDir.textContent = prefs.direction === 'vertical' ? '縦書き' : '横書き';
-    if (DOM.btnWrap) DOM.btnWrap.textContent = prefs.wrap === 'true' ? '全文表示' : '1行表示';
-  }
-
-  function applyPrefsToSortArea() {
-    DOM.sortArea.className = `dir-${prefs.direction}`;
+  function syncDisplayPrefs() {
+    const oneLine = isOneLineEnabled();
     DOM.sortArea.querySelectorAll('.desk-tanzaku').forEach(el => {
-      el.className = `desk-tanzaku font-${prefs.font} dir-${prefs.direction} wrap-${prefs.wrap}`;
+      el.classList.toggle('is-oneline', oneLine);
     });
-    updateToggleLabels();
-    savePrefs();
     requestAnimationFrame(updateCustomScrollbar);
   }
 
@@ -154,50 +132,25 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
       return;
     }
 
-    if (prefs.direction === 'vertical') {
-      const sW = DOM.sortArea.scrollWidth;
-      const cW = DOM.sortArea.clientWidth;
-      if (sW <= cW) { DOM.scrollbar.style.display = 'none'; return; }
-      DOM.scrollbar.style.display = 'block';
-      DOM.scrollbar.style.left = '0';
-      DOM.scrollbar.style.right = '0';
-      DOM.scrollbar.style.bottom = '2px';
-      DOM.scrollbar.style.top = 'auto';
-      DOM.scrollbar.style.height = '6px';
-      DOM.scrollbar.style.width = '100%';
-      const thumbW = Math.max(24, (cW / sW) * cW);
-      const ratio = Math.min(1, Math.abs(DOM.sortArea.scrollLeft) / (sW - cW));
-      DOM.thumb.style.height = '100%';
-      DOM.thumb.style.width = `${thumbW}px`;
-      DOM.thumb.style.top = '0';
-      DOM.thumb.style.right = `${ratio * (cW - thumbW)}px`;
-      DOM.thumb.style.left = 'auto';
-    } else {
-      const sH = DOM.sortArea.scrollHeight;
-      const cH = DOM.sortArea.clientHeight;
-      if (sH <= cH) { DOM.scrollbar.style.display = 'none'; return; }
-      DOM.scrollbar.style.display = 'block';
-      DOM.scrollbar.style.top = '0';
-      DOM.scrollbar.style.bottom = '0';
-      DOM.scrollbar.style.right = '2px';
-      DOM.scrollbar.style.left = 'auto';
-      DOM.scrollbar.style.width = '6px';
-      DOM.scrollbar.style.height = '100%';
-      const thumbH = Math.max(24, (cH / sH) * cH);
-      const ratio = Math.min(1, DOM.sortArea.scrollTop / (sH - cH));
-      DOM.thumb.style.width = '100%';
-      DOM.thumb.style.height = `${thumbH}px`;
-      DOM.thumb.style.left = '0';
-      DOM.thumb.style.right = 'auto';
-      DOM.thumb.style.top = `${ratio * (cH - thumbH)}px`;
+    const sH = DOM.sortArea.scrollHeight;
+    const cH = DOM.sortArea.clientHeight;
+    if (sH <= cH) {
+      DOM.scrollbar.style.display = 'none';
+      return;
     }
+
+    DOM.scrollbar.style.display = 'block';
+    const thumbH = Math.max(24, (cH / sH) * cH);
+    const ratio = Math.min(1, DOM.sortArea.scrollTop / (sH - cH));
+    DOM.thumb.style.height = `${thumbH}px`;
+    DOM.thumb.style.top = `${ratio * (cH - thumbH)}px`;
   }
 
   DOM.sortArea.addEventListener('scroll', () => requestAnimationFrame(updateCustomScrollbar));
   window.addEventListener('resize', () => requestAnimationFrame(updateCustomScrollbar));
 
-  // --- 短冊フリック検出（横書き＝右フリック／縦書き＝下フリックで仮の戻す箱へ） ---
-  function attachFlickToTanzaku(tanzaku, cardId) {
+  // --- 短冊の右フリック検出（カード内側から右フリックで仮の戻す箱へ投入） ---
+  function attachRightFlickToTanzaku(tanzaku, cardId) {
     let tracking = false;
     let startX = 0;
     let startY = 0;
@@ -221,11 +174,9 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
       }
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
-      // スクロール方向への移動が支配的なら追跡解除
-      if (prefs.direction === 'horizontal') {
-        if (Math.abs(dy) > 24 && Math.abs(dy) > Math.abs(dx)) tracking = false;
-      } else {
-        if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy)) tracking = false;
+      // 縦スクロール意図なら追跡解除
+      if (Math.abs(dy) > 24 && Math.abs(dy) > Math.abs(dx)) {
+        tracking = false;
       }
     }, { passive: true });
 
@@ -238,11 +189,7 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
 
-      const isTriggered = prefs.direction === 'horizontal'
-        ? (dx >= 56 && dx > Math.abs(dy) * 1.35)
-        : (dy >= 56 && dy > Math.abs(dx) * 1.35);
-
-      if (isTriggered && !trayCardIds.includes(cardId)) {
+      if (dx >= 56 && dx > Math.abs(dy) * 1.35 && !trayCardIds.includes(cardId)) {
         syncDeckOrderFromDOM();
         trayCardIds.push(cardId);
         if (navigator.vibrate) navigator.vibrate(20);
@@ -296,19 +243,12 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
 
     const rect = drag.item.getBoundingClientRect();
     drag.origLeft = rect.left;
-    drag.origTop = rect.top;
-    drag.offsetX = e.clientX - rect.left;
     drag.offsetY = e.clientY - rect.top;
-    drag.lastX = e.clientX;
     drag.lastY = e.clientY;
 
     drag.placeholder = document.createElement('div');
-    drag.placeholder.className = `desk-placeholder dir-${prefs.direction}`;
-    if (prefs.direction === 'horizontal') {
-      drag.placeholder.style.height = `${rect.height}px`;
-    } else {
-      drag.placeholder.style.width = `${rect.width}px`;
-    }
+    drag.placeholder.className = 'desk-placeholder';
+    drag.placeholder.style.height = `${rect.height}px`;
     DOM.sortArea.insertBefore(drag.placeholder, drag.item);
 
     drag.item.classList.add('dragging');
@@ -328,8 +268,8 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
   function checkIntersection() {
     if (!drag.item || !drag.placeholder) return;
 
-    const checkX = prefs.direction === 'vertical' ? drag.lastX : (drag.origLeft + drag.item.offsetWidth / 2);
-    const checkY = prefs.direction === 'horizontal' ? drag.lastY : (drag.origTop + drag.item.offsetHeight / 2);
+    const checkX = drag.origLeft + drag.item.offsetWidth / 2;
+    const checkY = drag.lastY;
 
     const elements = document.elementsFromPoint(checkX, checkY);
     const target = elements.find(
@@ -338,24 +278,16 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
 
     if (target && target !== drag.placeholder && target !== drag.item) {
       const targetRect = target.getBoundingClientRect();
-      if (prefs.direction === 'vertical') {
-        if (checkX > targetRect.left + targetRect.width / 2) {
-          DOM.sortArea.insertBefore(drag.placeholder, target);
-        } else {
-          DOM.sortArea.insertBefore(drag.placeholder, target.nextSibling);
-        }
+      if (checkY < targetRect.top + targetRect.height / 2) {
+        DOM.sortArea.insertBefore(drag.placeholder, target);
       } else {
-        if (checkY < targetRect.top + targetRect.height / 2) {
-          DOM.sortArea.insertBefore(drag.placeholder, target);
-        } else {
-          DOM.sortArea.insertBefore(drag.placeholder, target.nextSibling);
-        }
+        DOM.sortArea.insertBefore(drag.placeholder, target.nextSibling);
       }
     }
   }
 
   function stepAutoScroll(now) {
-    if (!drag.isDragging || (drag.speedX === 0 && drag.speedY === 0)) {
+    if (!drag.isDragging || drag.speedY === 0) {
       drag.rafId = null;
       drag.lastFrameTime = 0;
       return;
@@ -364,12 +296,7 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
     const dt = Math.min(0.05, (now - drag.lastFrameTime) / 1000);
     drag.lastFrameTime = now;
 
-    if (prefs.direction === 'vertical') {
-      DOM.sortArea.scrollLeft += drag.speedX * dt;
-    } else {
-      DOM.sortArea.scrollTop += drag.speedY * dt;
-    }
-
+    DOM.sortArea.scrollTop += drag.speedY * dt;
     checkIntersection();
     drag.rafId = requestAnimationFrame(stepAutoScroll);
   }
@@ -382,16 +309,9 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
     if (now - drag.lastMoveTime < 16) return;
     drag.lastMoveTime = now;
 
-    drag.lastX = e.clientX;
     drag.lastY = e.clientY;
-
-    if (prefs.direction === 'horizontal') {
-      drag.item.style.left = `${drag.origLeft}px`;
-      drag.item.style.top = `${e.clientY - drag.offsetY}px`;
-    } else {
-      drag.item.style.left = `${e.clientX - drag.offsetX}px`;
-      drag.item.style.top = `${drag.origTop}px`;
-    }
+    drag.item.style.left = `${drag.origLeft}px`;
+    drag.item.style.top = `${e.clientY - drag.offsetY}px`;
 
     const areaRect = DOM.sortArea.getBoundingClientRect();
     const dragRect = drag.item.getBoundingClientRect();
@@ -399,32 +319,19 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
     const minSpeed = 70;
     const maxSpeed = 300;
 
-    drag.speedX = 0;
     drag.speedY = 0;
 
-    if (prefs.direction === 'vertical') {
-      if (dragRect.left < areaRect.left + threshold) {
-        const over = Math.max(0, (areaRect.left + threshold) - dragRect.left);
-        const ratio = Math.min(1, over / threshold);
-        drag.speedX = -(minSpeed + (maxSpeed - minSpeed) * ratio * ratio);
-      } else if (dragRect.right > areaRect.right - threshold) {
-        const over = Math.max(0, dragRect.right - (areaRect.right - threshold));
-        const ratio = Math.min(1, over / threshold);
-        drag.speedX = minSpeed + (maxSpeed - minSpeed) * ratio * ratio;
-      }
-    } else {
-      if (dragRect.top < areaRect.top + threshold) {
-        const over = Math.max(0, (areaRect.top + threshold) - dragRect.top);
-        const ratio = Math.min(1, over / threshold);
-        drag.speedY = -(minSpeed + (maxSpeed - minSpeed) * ratio * ratio);
-      } else if (dragRect.bottom > areaRect.bottom - threshold) {
-        const over = Math.max(0, dragRect.bottom - (areaRect.bottom - threshold));
-        const ratio = Math.min(1, over / threshold);
-        drag.speedY = minSpeed + (maxSpeed - minSpeed) * ratio * ratio;
-      }
+    if (dragRect.top < areaRect.top + threshold) {
+      const over = Math.max(0, (areaRect.top + threshold) - dragRect.top);
+      const ratio = Math.min(1, over / threshold);
+      drag.speedY = -(minSpeed + (maxSpeed - minSpeed) * ratio * ratio);
+    } else if (dragRect.bottom > areaRect.bottom - threshold) {
+      const over = Math.max(0, dragRect.bottom - (areaRect.bottom - threshold));
+      const ratio = Math.min(1, over / threshold);
+      drag.speedY = minSpeed + (maxSpeed - minSpeed) * ratio * ratio;
     }
 
-    if ((drag.speedX !== 0 || drag.speedY !== 0) && !drag.rafId) {
+    if (drag.speedY !== 0 && !drag.rafId) {
       drag.lastFrameTime = 0;
       drag.rafId = requestAnimationFrame(stepAutoScroll);
     }
@@ -435,7 +342,6 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
   function handlePointerUp() {
     if (!drag.isDragging || !drag.item) return;
 
-    drag.speedX = 0;
     drag.speedY = 0;
     if (drag.rafId) {
       cancelAnimationFrame(drag.rafId);
@@ -465,13 +371,13 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
   function renderSortArea() {
     const traySet = new Set(trayCardIds);
     const visibleCards = deckCards.filter(c => !traySet.has(c.id));
+    const oneLine = isOneLineEnabled();
 
-    DOM.sortArea.className = `dir-${prefs.direction}`;
     DOM.sortArea.innerHTML = '';
 
     visibleCards.forEach((card, index) => {
       const tanzaku = document.createElement('div');
-      tanzaku.className = `desk-tanzaku font-${prefs.font} dir-${prefs.direction} wrap-${prefs.wrap}`;
+      tanzaku.className = 'desk-tanzaku' + (oneLine ? ' is-oneline' : '');
       tanzaku._cardData = card;
 
       const numDiv = document.createElement('div');
@@ -490,7 +396,7 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
       tanzaku.appendChild(numDiv);
       tanzaku.appendChild(textDiv);
       tanzaku.appendChild(handle);
-      attachFlickToTanzaku(tanzaku, card.id);
+      attachRightFlickToTanzaku(tanzaku, card.id);
       DOM.sortArea.appendChild(tanzaku);
     });
 
@@ -527,19 +433,6 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
   }
 
   // --- ボタンイベント ---
-  DOM.btnFont.addEventListener('click', () => {
-    prefs.font = prefs.font === 'gothic' ? 'mincho' : 'gothic';
-    applyPrefsToSortArea();
-  });
-  DOM.btnDir.addEventListener('click', () => {
-    prefs.direction = prefs.direction === 'horizontal' ? 'vertical' : 'horizontal';
-    applyPrefsToSortArea();
-  });
-  DOM.btnWrap.addEventListener('click', () => {
-    prefs.wrap = prefs.wrap === 'false' ? 'true' : 'false';
-    applyPrefsToSortArea();
-  });
-
   DOM.btnToFinish.addEventListener('click', () => {
     const els = Array.from(DOM.sortArea.children).filter(
       el => el.classList.contains('desk-tanzaku') && !el.classList.contains('dragging')
@@ -548,7 +441,6 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
 
     orderedCards = els.map(el => el._cardData);
     finalResultText = orderedCards.map(c => c.content).join('\n\n');
-    DOM.previewArea.className = `desk-preview-area font-${prefs.font}`;
     DOM.previewArea.textContent = finalResultText;
     showScreen('finish');
   });
@@ -618,8 +510,6 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
     }
   });
 
-  loadPrefs();
-
   return {
     open(cards) {
       if (!Array.isArray(cards) || cards.length === 0) return;
@@ -644,6 +534,7 @@ export function initDeskModule({ onSavedToShelf, onOpenCopyModal, onDeselectCard
       renderSortArea();
       showScreen('sort');
       DOM.panel.classList.add('active');
-    }
+    },
+    syncDisplayPrefs
   };
 }
