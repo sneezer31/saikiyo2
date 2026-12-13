@@ -1,4 +1,4 @@
-/** さいきよ2 - 書庫モジュール（カード/リスト枠線区別・D&D・詳細・たてがき連携・全体バックアップ・TL戻し・共通コピーモーダル連携） */
+/** さいきよ2 - 書庫モジュール（×全廃・右フリック仮の戻す箱・閲覧室HUD・即コピー・D&D・たてがき連携・全体バックアップ） */
 
 import {
   saveCard,
@@ -46,8 +46,45 @@ async function shareOrDownload(jsonStr, fileName, title, text) {
   alert('ファイルとして保存しました。');
 }
 
-export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onCloseWings, onOpenCopyModal }) {
+function prependTitleToMemo(title, memo) {
+  const cleanTitle = String(title || '').trim();
+  const cleanMemo = String(memo || '').trim();
+  if (!cleanTitle || cleanTitle === '無題') return cleanMemo;
+  if (!cleanMemo) return cleanTitle;
+  const firstLine = cleanMemo.split(/\r?\n/)[0].trim();
+  if (firstLine === cleanTitle) return cleanMemo;
+  return `${cleanTitle}\n${cleanMemo}`;
+}
+
+function buildReadingRoomCopyText(shelf) {
+  const lines = [];
+  const title = (shelf.title || '').trim();
+  if (title) lines.push(title);
+
+  const metaParts = [formatDateWithWeekday(shelf.id)];
+  if (Array.isArray(shelf.tags) && shelf.tags.length > 0) {
+    const tagStr = shelf.tags.filter(Boolean).join(' ');
+    if (tagStr) metaParts.push(tagStr);
+  }
+  lines.push(metaParts.join('  '));
+
+  if (shelf.memo && shelf.memo.trim()) {
+    lines.push(shelf.memo.trim());
+  }
+
+  const items = Array.isArray(shelf.items) ? shelf.items : [];
+  const bodyBlock = items.map(i => i.content).filter(Boolean).join('\n\n');
+
+  if (lines.length > 0 && bodyBlock) {
+    return `${lines.join('\n')}\n\n${bodyBlock}`;
+  }
+  return bodyBlock || lines.join('\n');
+}
+
+export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onCloseWings }) {
   let currentDetailShelfId = null;
+  let trayShelfIds = []; // 未確定のまま画面を離れても保持
+  let suppressNextRowClick = false;
 
   const drag = {
     item: null,
@@ -69,7 +106,13 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
     panelShelf: document.getElementById('panel-shelf'),
     shelfListView: document.getElementById('shelf-list-view'),
     shelfList: document.getElementById('shelf-list'),
+    shelfTray: document.getElementById('shelf-tray'),
+    shelfTrayItems: document.getElementById('shelf-tray-items'),
+    btnTrayScatter: document.getElementById('btn-shelf-tray-scatter'),
+    btnTrayBlock: document.getElementById('btn-shelf-tray-block'),
     shelfDetailView: document.getElementById('shelf-detail-view'),
+    shelfReadingContent: document.getElementById('shelf-reading-content'),
+    shelfReadingHud: document.getElementById('shelf-reading-hud'),
     shelfDetailTitle: document.getElementById('shelf-detail-title'),
     shelfDetailMeta: document.getElementById('shelf-detail-meta'),
     shelfDetailMemo: document.getElementById('shelf-detail-memo'),
@@ -77,8 +120,6 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
     btnShelfBackList: document.getElementById('btn-shelf-back-list'),
     btnShelfTategaki: document.getElementById('btn-shelf-tategaki'),
     btnShelfCopy: document.getElementById('btn-shelf-copy'),
-    btnShelfReturnScatter: document.getElementById('btn-shelf-return-scatter'),
-    btnShelfReturnBlock: document.getElementById('btn-shelf-return-block'),
     shelfExportFilename: document.getElementById('shelf-export-filename'),
     shelfExportFilenameHint: document.getElementById('shelf-export-filename-hint'),
     btnExportShare: document.getElementById('btn-export-share'),
@@ -118,15 +159,137 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
     });
   }
 
-  function showListView() {
+  // --- 閲覧室 HUD 制御（アニメーションなし即時切替） ---
+  function setReadingHudVisible(visible) {
+    if (!DOM.shelfReadingHud) return;
+    DOM.shelfReadingHud.classList.toggle('open', visible);
+    DOM.shelfReadingHud.setAttribute('aria-hidden', visible ? 'false' : 'true');
+  }
+
+  function toggleReadingHud() {
+    if (!DOM.shelfReadingHud) return;
+    const isOpen = DOM.shelfReadingHud.classList.contains('open');
+    setReadingHudVisible(!isOpen);
+  }
+
+  function exitReadingRoom() {
+    setReadingHudVisible(false);
+    document.body.classList.remove('is-reading-room');
+    if (DOM.panelShelf) DOM.panelShelf.classList.remove('is-reading-room');
     if (DOM.shelfDetailView) DOM.shelfDetailView.style.display = 'none';
     if (DOM.shelfListView) DOM.shelfListView.style.display = 'block';
     currentDetailShelfId = null;
   }
 
+  // --- 仮の戻す箱（右下揃え・タップで元へ戻す） ---
+  async function renderTray(shelvesCache = null) {
+    if (!DOM.shelfTray || !DOM.shelfTrayItems) return;
+
+    const shelves = shelvesCache || await loadAllShelves();
+    const shelfMap = new Map(shelves.map(s => [s.id, s]));
+
+    // DBに存在しないIDを掃除
+    trayShelfIds = trayShelfIds.filter(id => shelfMap.has(id));
+
+    DOM.shelfTrayItems.innerHTML = '';
+
+    if (trayShelfIds.length === 0) {
+      DOM.shelfTray.classList.remove('open');
+      DOM.shelfTray.setAttribute('aria-hidden', 'true');
+      return;
+    }
+
+    // 実行ボタン最下部固定・項目は上へ積み上げる（新しい項目が上へ積まれる）
+    [...trayShelfIds].reverse().forEach(id => {
+      const shelf = shelfMap.get(id);
+      if (!shelf) return;
+      const items = Array.isArray(shelf.items) ? shelf.items : [];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'return-tray-item';
+      btn.textContent = items.length > 1
+        ? `${shelf.title || '無題'} (${items.length})`
+        : (shelf.title || '無題');
+      btn.title = 'タップで書棚へ戻す';
+      btn.addEventListener('click', async () => {
+        trayShelfIds = trayShelfIds.filter(tid => tid !== id);
+        await renderList();
+      });
+      DOM.shelfTrayItems.appendChild(btn);
+    });
+
+    DOM.shelfTray.classList.add('open');
+    DOM.shelfTray.setAttribute('aria-hidden', 'false');
+  }
+
+  // --- 右フリック検出（カード内側からの右フリックで仮の戻す箱へ投入） ---
+  function attachRightFlickToRow(row, shelfId) {
+    let tracking = false;
+    let startX = 0;
+    let startY = 0;
+    let pointerId = null;
+
+    row.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (e.target.closest('.shelf-handle')) return;
+      if (drag.isDragging) return;
+      tracking = true;
+      pointerId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+    });
+
+    row.addEventListener('pointermove', (e) => {
+      if (!tracking || e.pointerId !== pointerId) return;
+      if (drag.isDragging) {
+        tracking = false;
+        return;
+      }
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      // 縦スクロール意図なら追跡解除
+      if (Math.abs(dy) > 24 && Math.abs(dy) > Math.abs(dx)) {
+        tracking = false;
+      }
+    }, { passive: true });
+
+    const finishFlick = async (e) => {
+      if (!tracking || e.pointerId !== pointerId) return;
+      tracking = false;
+      pointerId = null;
+      if (drag.isDragging) return;
+
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+
+      if (dx >= 56 && dx > Math.abs(dy) * 1.35) {
+        suppressNextRowClick = true;
+        setTimeout(() => { suppressNextRowClick = false; }, 260);
+        if (!trayShelfIds.includes(shelfId)) {
+          trayShelfIds.push(shelfId);
+          if (navigator.vibrate) navigator.vibrate(20);
+          await renderList();
+        }
+      }
+    };
+
+    row.addEventListener('pointerup', finishFlick);
+    row.addEventListener('pointercancel', () => {
+      tracking = false;
+      pointerId = null;
+    });
+  }
+
   async function renderList() {
     if (!DOM.shelfList) return;
     const shelves = await loadAllShelves();
+    shelves.sort((a, b) => (a.order ?? a.id) - (b.order ?? b.id));
+
+    await renderTray(shelves);
+
+    const traySet = new Set(trayShelfIds);
+    const visibleShelves = shelves.filter(s => !traySet.has(s.id));
+
     DOM.shelfList.innerHTML = '';
 
     if (shelves.length === 0) {
@@ -134,9 +297,12 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
       return;
     }
 
-    shelves.sort((a, b) => (a.order ?? a.id) - (b.order ?? b.id));
+    if (visibleShelves.length === 0) {
+      DOM.shelfList.innerHTML = '<div class="shelf-empty">すべて右下の戻す箱に入っています。箱内の項目をタップすると書棚へ戻ります。</div>';
+      return;
+    }
 
-    shelves.forEach(shelf => {
+    visibleShelves.forEach(shelf => {
       const items = Array.isArray(shelf.items) ? shelf.items : [];
       const isList = items.length > 1;
 
@@ -162,7 +328,7 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
       main.appendChild(titleEl);
       main.appendChild(metaEl);
       main.addEventListener('click', () => {
-        if (drag.isDragging) return;
+        if (drag.isDragging || suppressNextRowClick) return;
         openDetail(shelf.id);
       });
 
@@ -174,29 +340,16 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
       handle.innerHTML = '&#9776;';
       handle.addEventListener('pointerdown', (e) => handlePointerDown(e, row));
 
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'shelf-del-btn';
-      delBtn.textContent = '×';
-      delBtn.title = '書庫から削除';
-      delBtn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        if (confirm(`「${shelf.title || '無題'}」を書庫から削除しますか？\n※タイムラインの原本は消えません。`)) {
-          await deleteShelf(shelf.id);
-          await renderList();
-          if (onShelfCountChanged) await onShelfCountChanged();
-        }
-      });
-
       controls.appendChild(handle);
-      controls.appendChild(delBtn);
 
       row.appendChild(main);
       row.appendChild(controls);
+      attachRightFlickToRow(row, shelf.id);
       DOM.shelfList.appendChild(row);
     });
   }
 
+  // --- D&D（ハンドル長押し並べ替え） ---
   function handlePointerDown(e, row) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
 
@@ -361,14 +514,16 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
     drag.item = null;
     drag.isDragging = false;
 
-    const ids = Array.from(DOM.shelfList.querySelectorAll('.shelf-row')).map(el => Number(el.dataset.id));
-    const shelves = (await Promise.all(ids.map(id => getShelf(id)))).filter(Boolean);
+    const visibleIds = Array.from(DOM.shelfList.querySelectorAll('.shelf-row')).map(el => Number(el.dataset.id));
+    const orderedIds = [...visibleIds, ...trayShelfIds];
+    const shelves = (await Promise.all(orderedIds.map(id => getShelf(id)))).filter(Boolean);
     shelves.forEach((shelf, idx) => {
       shelf.order = idx + 1;
     });
     await bulkSaveShelves(shelves);
   }
 
+  // --- 閲覧室を開く ---
   async function openDetail(shelfId) {
     const shelf = await getShelf(shelfId);
     if (!shelf) return;
@@ -403,7 +558,9 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
       subEl.className = 'shelf-detail-card-sub';
       const itemDate = formatDateWithWeekday(item.id);
       const itemTags = Array.isArray(item.tags) && item.tags.length > 0 ? '  ' + item.tags.join(' ') : '';
-      subEl.textContent = `${idx + 1}. ${itemDate}${itemTags}`;
+      subEl.textContent = items.length > 1
+        ? `${idx + 1}. ${itemDate}${itemTags}`
+        : `${itemDate}${itemTags}`;
 
       cardEl.appendChild(bodyEl);
       cardEl.appendChild(subEl);
@@ -412,15 +569,39 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
 
     DOM.shelfListView.style.display = 'none';
     DOM.shelfDetailView.style.display = 'block';
-    DOM.panelShelf.scrollTop = 0;
+    document.body.classList.add('is-reading-room');
+    if (DOM.panelShelf) DOM.panelShelf.classList.add('is-reading-room');
+    setReadingHudVisible(false);
+    DOM.shelfDetailView.scrollTop = 0;
+  }
+
+  // 閲覧室：画面タップで下部操作帯トグル／スクロールで自動非表示
+  if (DOM.shelfReadingContent) {
+    DOM.shelfReadingContent.addEventListener('click', () => {
+      const sel = window.getSelection ? String(window.getSelection()) : '';
+      if (sel && sel.trim().length > 0) return;
+      toggleReadingHud();
+    });
+  }
+
+  if (DOM.shelfDetailView) {
+    DOM.shelfDetailView.addEventListener('scroll', () => {
+      if (DOM.shelfReadingHud && DOM.shelfReadingHud.classList.contains('open')) {
+        setReadingHudVisible(false);
+      }
+    }, { passive: true });
   }
 
   if (DOM.btnShelfBackList) {
-    DOM.btnShelfBackList.addEventListener('click', showListView);
+    DOM.btnShelfBackList.addEventListener('click', (e) => {
+      e.stopPropagation();
+      exitReadingRoom();
+    });
   }
 
   if (DOM.btnShelfTategaki) {
-    DOM.btnShelfTategaki.addEventListener('click', async () => {
+    DOM.btnShelfTategaki.addEventListener('click', async (e) => {
+      e.stopPropagation();
       if (!currentDetailShelfId) return;
       const shelf = await getShelf(currentDetailShelfId);
       if (!shelf || !Array.isArray(shelf.items) || shelf.items.length === 0) return;
@@ -438,20 +619,18 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
     });
   }
 
+  // 閲覧室コピー：モーダルなしでタイトル＋プロパティを自動付与して即コピー
   if (DOM.btnShelfCopy) {
-    DOM.btnShelfCopy.addEventListener('click', async () => {
+    DOM.btnShelfCopy.addEventListener('click', async (e) => {
+      e.stopPropagation();
       if (!currentDetailShelfId) return;
       const shelf = await getShelf(currentDetailShelfId);
       if (!shelf || !Array.isArray(shelf.items) || shelf.items.length === 0) return;
 
-      if (onOpenCopyModal) {
-        onOpenCopyModal(shelf.items);
-        return;
-      }
-
-      const text = shelf.items.map(i => i.content).join('\n\n');
+      const text = buildReadingRoomCopyText(shelf);
       try {
         await navigator.clipboard.writeText(text);
+        setReadingHudVisible(false);
         alert('コピーしました。');
       } catch (_) {
         alert('コピーに失敗しました。');
@@ -459,6 +638,7 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
     });
   }
 
+  // --- 仮の戻す箱：TL戻し2択（バラバラ／まとめて） ---
   async function allocateUniqueIds(count) {
     const existing = await loadAllCards();
     const idSet = new Set(existing.map(c => c.id));
@@ -473,50 +653,74 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
     return ids;
   }
 
-  if (DOM.btnShelfReturnScatter) {
-    DOM.btnShelfReturnScatter.addEventListener('click', async () => {
-      if (!currentDetailShelfId) return;
-      const shelf = await getShelf(currentDetailShelfId);
-      if (!shelf || !Array.isArray(shelf.items) || shelf.items.length === 0) return;
+  if (DOM.btnTrayScatter) {
+    DOM.btnTrayScatter.addEventListener('click', async () => {
+      if (trayShelfIds.length === 0) return;
+      const shelves = (await Promise.all(trayShelfIds.map(id => getShelf(id)))).filter(Boolean);
+      if (shelves.length === 0) return;
 
-      const ids = await allocateUniqueIds(shelf.items.length);
-      const newCards = shelf.items.map((item, idx) => ({
-        id: ids[idx],
-        content: item.content,
-        memo: item.memo || '',
-        tags: Array.isArray(item.tags) ? [...item.tags] : [],
-        lastupdated: ids[idx]
-      }));
+      const flatEntries = [];
+      shelves.forEach(shelf => {
+        const items = Array.isArray(shelf.items) ? shelf.items : [];
+        items.forEach(item => {
+          flatEntries.push({ shelf, item });
+        });
+      });
 
-      await bulkSaveCards(newCards);
-      await onTimelineUpdated();
-      onCloseWings();
-      alert(`バラでタイムラインへ追加しました (${newCards.length}枚)。`);
+      if (flatEntries.length > 0) {
+        const ids = await allocateUniqueIds(flatEntries.length);
+        const newCards = flatEntries.map(({ shelf, item }, idx) => ({
+          id: ids[idx],
+          content: item.content,
+          memo: prependTitleToMemo(shelf.title, item.memo || ''),
+          tags: Array.isArray(item.tags) ? [...item.tags] : [],
+          lastupdated: ids[idx]
+        }));
+        await bulkSaveCards(newCards);
+      }
+
+      await Promise.all(shelves.map(s => deleteShelf(s.id)));
+      trayShelfIds = [];
+
+      await renderList();
+      if (onShelfCountChanged) await onShelfCountChanged();
+      if (onTimelineUpdated) await onTimelineUpdated();
+      if (onCloseWings) onCloseWings();
+      alert(`バラバラにしてタイムラインへ戻しました (${flatEntries.length}枚)。`);
     });
   }
 
-  if (DOM.btnShelfReturnBlock) {
-    DOM.btnShelfReturnBlock.addEventListener('click', async () => {
-      if (!currentDetailShelfId) return;
-      const shelf = await getShelf(currentDetailShelfId);
-      if (!shelf || !Array.isArray(shelf.items) || shelf.items.length === 0) return;
+  if (DOM.btnTrayBlock) {
+    DOM.btnTrayBlock.addEventListener('click', async () => {
+      if (trayShelfIds.length === 0) return;
+      const shelves = (await Promise.all(trayShelfIds.map(id => getShelf(id)))).filter(Boolean);
+      if (shelves.length === 0) return;
 
-      const [id] = await allocateUniqueIds(1);
-      const blockCard = {
-        id,
-        content: shelf.items.map(i => i.content).join('\n\n'),
-        memo: shelf.memo || '',
-        tags: Array.isArray(shelf.tags) ? [...shelf.tags] : [],
-        lastupdated: id
-      };
+      const validShelves = shelves.filter(s => Array.isArray(s.items) && s.items.length > 0);
+      if (validShelves.length > 0) {
+        const ids = await allocateUniqueIds(validShelves.length);
+        const blockCards = validShelves.map((shelf, idx) => ({
+          id: ids[idx],
+          content: shelf.items.map(i => i.content).join('\n\n'),
+          memo: prependTitleToMemo(shelf.title, shelf.memo || ''),
+          tags: Array.isArray(shelf.tags) ? [...shelf.tags] : [],
+          lastupdated: ids[idx]
+        }));
+        await bulkSaveCards(blockCards);
+      }
 
-      await saveCard(blockCard);
-      await onTimelineUpdated();
-      onCloseWings();
-      alert(`「${shelf.title || '無題'}」をまとめてタイムラインへ追加しました。`);
+      await Promise.all(shelves.map(s => deleteShelf(s.id)));
+      trayShelfIds = [];
+
+      await renderList();
+      if (onShelfCountChanged) await onShelfCountChanged();
+      if (onTimelineUpdated) await onTimelineUpdated();
+      if (onCloseWings) onCloseWings();
+      alert(`まとめてタイムラインへ戻しました (${validShelves.length}枚)。`);
     });
   }
 
+  // --- 全体バックアップ ---
   async function buildFullBackupPayload() {
     const [cards, shelves] = await Promise.all([loadAllCards(), loadAllShelves()]);
     return {
@@ -554,10 +758,11 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
 
   return {
     async open() {
-      showListView();
+      exitReadingRoom();
       updateFullBackupFilenameHint();
       await renderList();
     },
+    exitReadingRoom,
     renderList
   };
 }
