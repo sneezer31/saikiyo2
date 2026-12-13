@@ -1,4 +1,4 @@
-/** さいきよ2 - 書庫モジュール（×全廃・右フリック仮の戻す箱・閲覧室HUD・即コピー・D&D・たてがき連携・全体バックアップ） */
+/** さいきよ2 - 書庫モジュール（×全廃・右フリック仮の戻す箱・閲覧室HUD・即コピー統一・D&D・たてがき連携・全体バックアップ） */
 
 import {
   saveCard,
@@ -56,29 +56,31 @@ function prependTitleToMemo(title, memo) {
   return `${cleanTitle}\n${cleanMemo}`;
 }
 
+// 閲覧室即コピー：共通コピーモーダル準拠（タイトル → 日時 → 本文 → メモ → タグ）
 function buildReadingRoomCopyText(shelf) {
-  const lines = [];
+  const sections = [];
+
+  const headerLines = [];
   const title = (shelf.title || '').trim();
-  if (title) lines.push(title);
-
-  const metaParts = [formatDateWithWeekday(shelf.id)];
-  if (Array.isArray(shelf.tags) && shelf.tags.length > 0) {
-    const tagStr = shelf.tags.filter(Boolean).join(' ');
-    if (tagStr) metaParts.push(tagStr);
-  }
-  lines.push(metaParts.join('  '));
-
-  if (shelf.memo && shelf.memo.trim()) {
-    lines.push(shelf.memo.trim());
-  }
+  if (title) headerLines.push(title);
+  if (shelf.id) headerLines.push(formatDateWithWeekday(shelf.id));
+  if (headerLines.length > 0) sections.push(headerLines.join('\n'));
 
   const items = Array.isArray(shelf.items) ? shelf.items : [];
   const bodyBlock = items.map(i => i.content).filter(Boolean).join('\n\n');
+  if (bodyBlock) sections.push(bodyBlock);
 
-  if (lines.length > 0 && bodyBlock) {
-    return `${lines.join('\n')}\n\n${bodyBlock}`;
+  const footerLines = [];
+  if (shelf.memo && shelf.memo.trim()) {
+    footerLines.push(shelf.memo.trim());
   }
-  return bodyBlock || lines.join('\n');
+  if (Array.isArray(shelf.tags) && shelf.tags.length > 0) {
+    const tagStr = shelf.tags.filter(Boolean).join(' ');
+    if (tagStr) footerLines.push(tagStr);
+  }
+  if (footerLines.length > 0) sections.push(footerLines.join('\n'));
+
+  return sections.join('\n\n');
 }
 
 export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onCloseWings }) {
@@ -199,7 +201,7 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
       return;
     }
 
-    // 実行ボタン最下部固定・項目は上へ積み上げる（新しい項目が上へ積まれる）
+    // 実行ボタン最下部固定・新しい項目を上方向へ積む
     [...trayShelfIds].reverse().forEach(id => {
       const shelf = shelfMap.get(id);
       if (!shelf) return;
@@ -619,7 +621,7 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
     });
   }
 
-  // 閲覧室コピー：モーダルなしでタイトル＋プロパティを自動付与して即コピー
+  // 閲覧室コピー：モーダルなしでタイトル→日時→本文→メモ→タグを自動付与して即コピー
   if (DOM.btnShelfCopy) {
     DOM.btnShelfCopy.addEventListener('click', async (e) => {
       e.stopPropagation();
