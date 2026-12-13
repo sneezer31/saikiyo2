@@ -1,4 +1,4 @@
-/** さいきよ2 - メイン司令塔（立体すりガラスヘッダー / 表示条件記憶・非表示タグ・全貫通検索・タイムマシン一時解除 / 工房 / 書庫backup統合 / 内蔵机＆仮の戻す箱連動 / 共通コピーモーダル / #うみべり受け口） */
+/** さいきよ2 - メイン司令塔（立体すりガラスヘッダー / 表示条件記憶・非表示タグ・検索範囲切替・タイムマシン一時解除 / 工房 / 書庫backup統合 / 内蔵机＆仮の戻す箱・設定連動 / 共通コピーモーダル / #うみべり受け口） */
 
 import {
   initDB,
@@ -477,9 +477,12 @@ attachAutoHash(document.getElementById('desk-shelf-tags'));
 attachAutoHash(document.getElementById('input-bulk-tags'));
 
 // --- サブモジュール初期化 ---
+let deskModule = null;
+
 const settingsModule = initSettingsModule({
   onDisplayPrefsChanged: async (opts) => {
     await renderTimeline(opts);
+    if (deskModule) deskModule.syncDisplayPrefs();
   }
 });
 
@@ -510,7 +513,7 @@ const searchModule = initSearchModule({
   }
 });
 
-const deskModule = initDeskModule({
+deskModule = initDeskModule({
   onSavedToShelf: async () => {
     state.selectedIds.clear();
     DOM.timeline.querySelectorAll('.card-check').forEach(chk => { chk.checked = false; });
@@ -533,20 +536,9 @@ const deskModule = initDeskModule({
   },
   onCloseDesk: () => {
     updateHeaderButtons();
-  }
+  },
+  getOneLine: () => Boolean(settingsModule.getDisplayPrefs().oneLine)
 });
-
-// --- 全貫通検索判定 ---
-function isFullPenetrationSearchActive() {
-  const mode = searchModule.getMode();
-  if (mode === 'suiko') return true;
-  if (mode === 'searching') {
-    const cVal = DOM.inputContent ? DOM.inputContent.value.trim() : '';
-    const tVal = DOM.inputTags ? DOM.inputTags.value.trim() : '';
-    return Boolean(cVal || tVal);
-  }
-  return false;
-}
 
 // --- スクロール位置判定・記憶 ---
 function getSortOrder() {
@@ -574,7 +566,7 @@ DOM.timeline.addEventListener('scroll', () => {
 // --- パネル・ウィング制御（ヘッダー常時表示・戻る全廃対応） ---
 function hasActiveFilter() {
   return Boolean(
-    isFullPenetrationSearchActive() ||
+    searchModule.isActive() ||
     state.filterDateFrom ||
     state.filterDateTo ||
     state.filterTagQuery.trim() ||
@@ -888,7 +880,7 @@ if (DOM.workshopExportFilename) {
   });
 }
 
-// --- 期間・表示タグ・非表示タグ絞り込みロジック（AND / OR / タグなし / 名指し貫通 / 全貫通検索） ---
+// --- 期間・表示タグ・非表示タグ絞り込み＆検索範囲切替ロジック ---
 function extractExplicitFilterInfo(rawQuery) {
   const tokens = parseTokensFromInput(rawQuery);
   const explicitTags = new Set();
@@ -946,12 +938,7 @@ function matchTagQuery(card, rawQuery) {
   );
 }
 
-function filterCards(allCards) {
-  // 検索語・タグ入力時または推敲固定中は表示フィルタ・非表示タグを全貫通
-  if (isFullPenetrationSearchActive()) {
-    return searchModule.filterCards([...allCards]);
-  }
-
+function applyDisplayFilters(allCards) {
   // タイムマシン一時解除中は全期間・全タグを表示
   if (state.timeMachineActive) {
     return [...allCards];
@@ -990,6 +977,25 @@ function filterCards(allCards) {
   }
 
   return result;
+}
+
+function filterCards(allCards) {
+  const mode = searchModule.getMode();
+
+  // 推敲固定中は確定メンバー＋新規追加カードを維持表示
+  if (mode === 'suiko') {
+    return searchModule.filterCards([...allCards]);
+  }
+
+  // 検索中はバナーの範囲設定（対象：表示中 ／ 対象：すべて）に従う
+  if (mode === 'searching') {
+    const baseCards = searchModule.getScope() === 'all'
+      ? [...allCards]
+      : applyDisplayFilters(allCards);
+    return searchModule.filterCards(baseCards);
+  }
+
+  return applyDisplayFilters(allCards);
 }
 
 function updatePartialBackupTargetLabels(displayedCount) {
