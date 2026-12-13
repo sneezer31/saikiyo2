@@ -1,4 +1,4 @@
-/** さいきよ2 - メイン司令塔（常時ヘッダー / 表示条件記憶・非表示タグ・全貫通検索・タイムマシン一時解除 / 工房 / 書庫backup統合 / 内蔵机 / 共通コピーモーダル / #うみべり受け口） */
+/** さいきよ2 - メイン司令塔（立体すりガラスヘッダー / 表示条件記憶・非表示タグ・全貫通検索・タイムマシン一時解除 / 工房 / 書庫backup統合 / 内蔵机＆仮の戻す箱連動 / 共通コピーモーダル / #うみべり受け口） */
 
 import {
   initDB,
@@ -486,8 +486,7 @@ const settingsModule = initSettingsModule({
 const shelfModule = initShelfModule({
   onTimelineUpdated: () => renderTimeline({ forceBottom: true }),
   onShelfCountChanged: () => dataManagerModule.updateStats(),
-  onCloseWings: closeAllWings,
-  onOpenCopyModal: openCopyModal
+  onCloseWings: closeAllWings
 });
 
 const dataManagerModule = initDataManagerModule({
@@ -519,7 +518,22 @@ const deskModule = initDeskModule({
     await shelfModule.renderList();
     await dataManagerModule.updateStats();
   },
-  onOpenCopyModal: openCopyModal
+  onOpenCopyModal: openCopyModal,
+  onDeselectCards: (removedIds) => {
+    const removedSet = new Set(removedIds);
+    removedSet.forEach(id => state.selectedIds.delete(id));
+    DOM.timeline.querySelectorAll('.card').forEach(el => {
+      const id = Number(el.dataset.id);
+      if (removedSet.has(id)) {
+        const chk = el.querySelector('.card-check');
+        if (chk) chk.checked = false;
+      }
+    });
+    updateSelectionBar();
+  },
+  onCloseDesk: () => {
+    updateHeaderButtons();
+  }
 });
 
 // --- 全貫通検索判定 ---
@@ -588,6 +602,7 @@ function updateHeaderButtons() {
 
 async function openWing(wingName) {
   closeFullPanels();
+  shelfModule.exitReadingRoom();
   DOM.panelDisplay.classList.remove('active');
   DOM.panelShelf.classList.remove('active');
   state.activeWing = wingName;
@@ -802,7 +817,7 @@ function renderWorkshopHelperTagList() {
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'helper-tag-chip-del';
-    del.textContent = '×';
+    del.textContent = '−';
     del.title = `${tag} を削除`;
     del.addEventListener('click', () => {
       state.helperTags = state.helperTags.filter(t => t !== tag);
@@ -821,7 +836,6 @@ function renderAllHelperTagUIs() {
   renderFilterAndHiddenHelperTags();
   renderEditHelperTags();
 }
-
 function addWorkshopHelperTag() {
   if (!DOM.workshopNewHelperTag) return;
   const raw = DOM.workshopNewHelperTag.value.replace(/\r?\n/g, '').trim().split(/\s+/)[0] || '';
