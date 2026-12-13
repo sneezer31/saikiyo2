@@ -1,9 +1,10 @@
-/** さいきよ2 - ギアチェンジ式検索モジュール（検索 → 推敲 → 解除 / AND・OR複合検索） */
+/** さいきよ2 - ギアチェンジ式検索モジュール（検索 → 推敲 → 解除 / 表示中・すべて範囲切替 / AND・OR複合検索） */
 
 import { formatDateWithWeekday } from './ui.js';
 
 export function initSearchModule({ getVisibleCardIds, onSearchStateChanged, onClearInputs }) {
   let mode = 'idle'; // 'idle' | 'searching' | 'suiko'
+  let scope = 'filtered'; // 'filtered'（表示中） | 'all'（すべて）
   const suikoVisibleIds = new Set();
   let debounceTimer = null;
 
@@ -13,6 +14,7 @@ export function initSearchModule({ getVisibleCardIds, onSearchStateChanged, onCl
     btnSearch: document.getElementById('btn-search'),
     banner: document.getElementById('search-mode-banner'),
     bannerText: document.getElementById('search-banner-text'),
+    btnBannerScope: document.getElementById('btn-search-banner-scope'),
     btnBannerFix: document.getElementById('btn-search-banner-fix'),
     btnBannerReset: document.getElementById('btn-search-banner-reset')
   };
@@ -51,10 +53,16 @@ export function initSearchModule({ getVisibleCardIds, onSearchStateChanged, onCl
       } else if (mode === 'searching') {
         DOM.banner.style.display = 'flex';
         DOM.bannerText.textContent = `検索中 (${matchedCount}枚)`;
+        if (DOM.btnBannerScope) {
+          DOM.btnBannerScope.style.display = 'inline-block';
+          DOM.btnBannerScope.textContent = scope === 'all' ? '対象：すべて' : '対象：表示中';
+          DOM.btnBannerScope.classList.toggle('is-all-scope', scope === 'all');
+        }
         if (DOM.btnBannerFix) DOM.btnBannerFix.style.display = 'inline-block';
       } else if (mode === 'suiko') {
         DOM.banner.style.display = 'flex';
         DOM.bannerText.textContent = `推敲固定 (${matchedCount}枚・新規書込を自動追加)`;
+        if (DOM.btnBannerScope) DOM.btnBannerScope.style.display = 'none';
         if (DOM.btnBannerFix) DOM.btnBannerFix.style.display = 'none';
       }
     }
@@ -99,6 +107,7 @@ export function initSearchModule({ getVisibleCardIds, onSearchStateChanged, onCl
 
   function enterSearching() {
     mode = 'searching';
+    scope = 'filtered';
     suikoVisibleIds.clear();
     onSearchStateChanged({ forceBottom: false, preserveScroll: false });
   }
@@ -117,6 +126,7 @@ export function initSearchModule({ getVisibleCardIds, onSearchStateChanged, onCl
   function reset({ clearInputs = true, silent = false } = {}) {
     clearTimeout(debounceTimer);
     mode = 'idle';
+    scope = 'filtered';
     suikoVisibleIds.clear();
     if (clearInputs) {
       DOM.inputContent.value = '';
@@ -140,9 +150,16 @@ export function initSearchModule({ getVisibleCardIds, onSearchStateChanged, onCl
     }
   }
 
+  function toggleScope() {
+    if (mode !== 'searching') return;
+    scope = scope === 'all' ? 'filtered' : 'all';
+    onSearchStateChanged({ forceBottom: false, preserveScroll: false });
+  }
+
   function handleCardCreated(newCardId) {
     if (mode === 'searching') {
       mode = 'idle';
+      scope = 'filtered';
       suikoVisibleIds.clear();
       return 'exited_search';
     } else if (mode === 'suiko') {
@@ -164,6 +181,9 @@ export function initSearchModule({ getVisibleCardIds, onSearchStateChanged, onCl
   if (DOM.inputContent) DOM.inputContent.addEventListener('input', handleDebouncedInput);
   if (DOM.inputTags) DOM.inputTags.addEventListener('input', handleDebouncedInput);
 
+  if (DOM.btnBannerScope) {
+    DOM.btnBannerScope.addEventListener('click', toggleScope);
+  }
   if (DOM.btnBannerFix) {
     DOM.btnBannerFix.addEventListener('click', () => {
       if (mode === 'searching') enterSuiko();
@@ -181,6 +201,7 @@ export function initSearchModule({ getVisibleCardIds, onSearchStateChanged, onCl
     handleCardCreated,
     reset,
     isActive: () => mode !== 'idle',
-    getMode: () => mode
+    getMode: () => mode,
+    getScope: () => scope
   };
 }
