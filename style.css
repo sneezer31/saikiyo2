@@ -1,4 +1,4 @@
-/* さいきよ2 - スタイルシート（統合整理版） */
+/* さいきよ2 - スタイルシート（確定版） */
 :root {
   --bg-color: #FDFBF6;
   --text-color: #1A1A1A;
@@ -181,6 +181,7 @@ header button {
 }
 .search-banner-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   flex-shrink: 0;
 }
@@ -194,6 +195,14 @@ header button {
   font-weight: bold;
   font-family: inherit;
   cursor: pointer;
+}
+#btn-search-banner-scope {
+  background: var(--bg-color) !important;
+  color: var(--text-color) !important;
+}
+#btn-search-banner-scope.is-all-scope {
+  background: var(--text-color) !important;
+  color: var(--bg-color) !important;
 }
 #btn-search-banner-reset {
   background: var(--bg-color) !important;
@@ -1463,7 +1472,7 @@ header button {
   cursor: pointer;
 }
 
-/* --- 内蔵 机パネル（独立スクロール） --- */
+/* --- 内蔵 机パネル（横書き・縦スクロール固定／書体・折り返しは設定パネル連動） --- */
 .panel-desk {
   padding: 0;
   overflow: hidden;
@@ -1483,23 +1492,6 @@ header button {
 .desk-screen.active {
   display: flex;
 }
-.desk-toolbar {
-  display: flex;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.desk-toggle-btn {
-  flex: 1;
-  padding: 10px 6px;
-  font-size: var(--ui-small);
-  font-weight: bold;
-  font-family: inherit;
-  background: var(--header-bg);
-  color: var(--text-color);
-  border: 1px solid var(--text-color);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
 .desk-sort-wrapper {
   position: relative;
   flex: 1;
@@ -1511,10 +1503,13 @@ header button {
 }
 #desk-sort-area {
   display: flex;
+  flex-direction: column;
   gap: 10px;
   padding: 12px;
   width: 100%;
   height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: none;
   -ms-overflow-style: none;
   overscroll-behavior: none;
@@ -1523,18 +1518,13 @@ header button {
 #desk-sort-area::-webkit-scrollbar {
   display: none;
 }
-#desk-sort-area.dir-horizontal {
-  flex-direction: column;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-#desk-sort-area.dir-vertical {
-  flex-direction: row-reverse;
-  overflow-x: auto;
-  overflow-y: hidden;
-}
 #desk-custom-scrollbar {
   position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 2px;
+  width: 6px;
+  height: 100%;
   pointer-events: none;
   z-index: 100;
   display: none;
@@ -1544,6 +1534,8 @@ header button {
   opacity: 0.65;
   border-radius: 4px;
   position: absolute;
+  left: 0;
+  width: 100%;
 }
 .desk-tanzaku {
   background: var(--surface-bg);
@@ -1551,6 +1543,8 @@ header button {
   border: 1px solid var(--text-color);
   border-radius: var(--radius);
   padding: 10px;
+  width: 100%;
+  line-height: 1.5;
   user-select: none;
   -webkit-user-select: none;
   display: flex;
@@ -1561,41 +1555,17 @@ header button {
   touch-action: pan-y;
   transition: none !important;
 }
-.desk-tanzaku.dir-horizontal,
-.desk-placeholder.dir-horizontal {
-  writing-mode: horizontal-tb;
-  width: 100%;
-  line-height: 1.5;
-}
-.desk-tanzaku.dir-vertical,
-.desk-placeholder.dir-vertical {
-  writing-mode: vertical-rl;
-  padding: 14px 10px;
-  line-height: 1.9;
-  touch-action: pan-x;
-}
-.desk-tanzaku.font-mincho,
-.desk-preview-area.font-mincho {
-  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'Shippori Mincho', serif;
-}
-.desk-tanzaku.font-gothic,
-.desk-preview-area.font-gothic {
-  font-family: sans-serif;
-}
-.desk-tanzaku.wrap-false .desk-tanzaku-text {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.desk-tanzaku.wrap-true .desk-tanzaku-text {
-  white-space: pre-wrap;
-  word-break: break-all;
-}
 .desk-tanzaku-text {
   flex: 1;
   min-width: 0;
-  min-height: 0;
   font-size: var(--content-base);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.desk-tanzaku.is-oneline .desk-tanzaku-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .desk-item-num {
   font-weight: bold;
@@ -1615,6 +1585,7 @@ header button {
   touch-action: none;
 }
 .desk-placeholder {
+  width: 100%;
   background: rgba(128, 128, 128, 0.14);
   border: 1px dashed var(--text-color);
   border-radius: var(--radius);
