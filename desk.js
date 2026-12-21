@@ -1,6 +1,8 @@
-/** さいきよ2 - 内蔵 机モジュール（横書き固定・設定の書体/折り返し連動・右フリック仮の戻す箱・共通コピーモーダル連携） */
+/** さいきよ2 - 内蔵 机モジュール（1画面統合・横書き固定・設定の書体/折り返し連動・右フリック仮の戻す箱・共通コピーモーダル/縦書き連携） */
 
 import { saveShelf } from './db.js';
+
+const TATEGAKI_TRANSFER_KEY = 'saikiyo2_tategaki_payload';
 
 export function initDeskModule({
   onSavedToShelf,
@@ -11,8 +13,6 @@ export function initDeskModule({
 } = {}) {
   let deckCards = [];      // 机に持ち込まれている全カード（並び順保持）
   let trayCardIds = [];    // 仮の戻す箱に入っているカードID（未確定のまま保持）
-  let orderedCards = [];   // 仕上げ画面へ渡した確定リスト
-  let finalResultText = '';
   let currentShelfId = null;
 
   const drag = {
@@ -33,18 +33,12 @@ export function initDeskModule({
 
   const DOM = {
     panel: document.getElementById('panel-desk'),
-    screenSort: document.getElementById('desk-screen-sort'),
-    screenFinish: document.getElementById('desk-screen-finish'),
     sortArea: document.getElementById('desk-sort-area'),
-    scrollbar: document.getElementById('desk-custom-scrollbar'),
-    thumb: document.getElementById('desk-custom-thumb'),
-    btnToFinish: document.getElementById('desk-btn-to-finish'),
-    previewArea: document.getElementById('desk-preview-area'),
     inputTitle: document.getElementById('desk-shelf-title'),
-    inputMemo: document.getElementById('desk-shelf-memo'),
     inputTags: document.getElementById('desk-shelf-tags'),
-    btnBackSort: document.getElementById('desk-btn-back-sort'),
+    inputMemo: document.getElementById('desk-shelf-memo'),
     btnCopy: document.getElementById('desk-btn-copy'),
+    btnTategaki: document.getElementById('desk-btn-tategaki'),
     btnSaveShelf: document.getElementById('desk-btn-save-shelf'),
     tray: document.getElementById('desk-tray'),
     trayItems: document.getElementById('desk-tray-items'),
@@ -60,15 +54,17 @@ export function initDeskModule({
     DOM.sortArea.querySelectorAll('.desk-tanzaku').forEach(el => {
       el.classList.toggle('is-oneline', oneLine);
     });
-    requestAnimationFrame(updateCustomScrollbar);
   }
 
-  function syncDeckOrderFromDOM() {
-    const visibleCards = Array.from(DOM.sortArea.children)
+  function getCurrentVisibleCards() {
+    return Array.from(DOM.sortArea.children)
       .filter(el => el.classList.contains('desk-tanzaku') && !el.classList.contains('dragging'))
       .map(el => el._cardData)
       .filter(Boolean);
+  }
 
+  function syncDeckOrderFromDOM() {
+    const visibleCards = getCurrentVisibleCards();
     const cardMap = new Map(deckCards.map(c => [c.id, c]));
     const trayCards = trayCardIds.map(id => cardMap.get(id)).filter(Boolean);
     deckCards = [...visibleCards, ...trayCards];
@@ -77,13 +73,12 @@ export function initDeskModule({
   function renderTray() {
     if (!DOM.tray || !DOM.trayItems) return;
 
-    const isSortScreen = DOM.screenSort.classList.contains('active');
     const cardMap = new Map(deckCards.map(c => [c.id, c]));
     trayCardIds = trayCardIds.filter(id => cardMap.has(id));
 
     DOM.trayItems.innerHTML = '';
 
-    if (!isSortScreen || trayCardIds.length === 0) {
+    if (trayCardIds.length === 0) {
       DOM.tray.classList.remove('open');
       DOM.tray.setAttribute('aria-hidden', 'true');
       return;
@@ -111,13 +106,6 @@ export function initDeskModule({
     DOM.tray.setAttribute('aria-hidden', 'false');
   }
 
-  function showScreen(target) {
-    DOM.screenSort.classList.toggle('active', target === 'sort');
-    DOM.screenFinish.classList.toggle('active', target === 'finish');
-    renderTray();
-    if (target === 'sort') requestAnimationFrame(updateCustomScrollbar);
-  }
-
   function updateListNumbers() {
     const items = Array.from(DOM.sortArea.querySelectorAll('.desk-tanzaku:not(.dragging)'));
     items.forEach((el, idx) => {
@@ -125,29 +113,6 @@ export function initDeskModule({
       if (numEl) numEl.textContent = String(idx + 1);
     });
   }
-
-  function updateCustomScrollbar() {
-    if (!DOM.scrollbar || !DOM.thumb || !DOM.panel.classList.contains('active') || !DOM.screenSort.classList.contains('active')) {
-      if (DOM.scrollbar) DOM.scrollbar.style.display = 'none';
-      return;
-    }
-
-    const sH = DOM.sortArea.scrollHeight;
-    const cH = DOM.sortArea.clientHeight;
-    if (sH <= cH) {
-      DOM.scrollbar.style.display = 'none';
-      return;
-    }
-
-    DOM.scrollbar.style.display = 'block';
-    const thumbH = Math.max(24, (cH / sH) * cH);
-    const ratio = Math.min(1, DOM.sortArea.scrollTop / (sH - cH));
-    DOM.thumb.style.height = `${thumbH}px`;
-    DOM.thumb.style.top = `${ratio * (cH - thumbH)}px`;
-  }
-
-  DOM.sortArea.addEventListener('scroll', () => requestAnimationFrame(updateCustomScrollbar));
-  window.addEventListener('resize', () => requestAnimationFrame(updateCustomScrollbar));
 
   // --- 短冊の右フリック検出（カード内側から右フリックで仮の戻す箱へ投入） ---
   function attachRightFlickToTanzaku(tanzaku, cardId) {
@@ -204,7 +169,7 @@ export function initDeskModule({
     });
   }
 
-  // --- D&D（250ms長押し・抜け殻・時間ベース穏やかエッジスクロール） ---
+  // --- D&D（ハンドル250ms長押し・抜け殻・時間ベース穏やかエッジスクロール） ---
   function handlePointerDown(e, tanzaku) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     drag.item = tanzaku;
@@ -283,6 +248,13 @@ export function initDeskModule({
       } else {
         DOM.sortArea.insertBefore(drag.placeholder, target.nextSibling);
       }
+    } else if (!target) {
+      const listRect = DOM.sortArea.getBoundingClientRect();
+      if (checkY > listRect.bottom) {
+        DOM.sortArea.appendChild(drag.placeholder);
+      } else if (checkY < listRect.top && DOM.sortArea.firstChild) {
+        DOM.sortArea.insertBefore(drag.placeholder, DOM.sortArea.firstChild);
+      }
     }
   }
 
@@ -296,7 +268,7 @@ export function initDeskModule({
     const dt = Math.min(0.05, (now - drag.lastFrameTime) / 1000);
     drag.lastFrameTime = now;
 
-    DOM.sortArea.scrollTop += drag.speedY * dt;
+    DOM.panel.scrollTop += drag.speedY * dt;
     checkIntersection();
     drag.rafId = requestAnimationFrame(stepAutoScroll);
   }
@@ -313,20 +285,20 @@ export function initDeskModule({
     drag.item.style.left = `${drag.origLeft}px`;
     drag.item.style.top = `${e.clientY - drag.offsetY}px`;
 
-    const areaRect = DOM.sortArea.getBoundingClientRect();
+    const panelRect = DOM.panel.getBoundingClientRect();
     const dragRect = drag.item.getBoundingClientRect();
-    const threshold = 70;
+    const threshold = 72;
     const minSpeed = 70;
     const maxSpeed = 300;
 
     drag.speedY = 0;
 
-    if (dragRect.top < areaRect.top + threshold) {
-      const over = Math.max(0, (areaRect.top + threshold) - dragRect.top);
+    if (dragRect.top < panelRect.top + threshold) {
+      const over = Math.max(0, (panelRect.top + threshold) - dragRect.top);
       const ratio = Math.min(1, over / threshold);
       drag.speedY = -(minSpeed + (maxSpeed - minSpeed) * ratio * ratio);
-    } else if (dragRect.bottom > areaRect.bottom - threshold) {
-      const over = Math.max(0, dragRect.bottom - (areaRect.bottom - threshold));
+    } else if (dragRect.bottom > panelRect.bottom - threshold) {
+      const over = Math.max(0, dragRect.bottom - (panelRect.bottom - threshold));
       const ratio = Math.min(1, over / threshold);
       drag.speedY = minSpeed + (maxSpeed - minSpeed) * ratio * ratio;
     }
@@ -365,7 +337,6 @@ export function initDeskModule({
 
     updateListNumbers();
     syncDeckOrderFromDOM();
-    updateCustomScrollbar();
   }
 
   function renderSortArea() {
@@ -400,12 +371,12 @@ export function initDeskModule({
       DOM.sortArea.appendChild(tanzaku);
     });
 
-    if (DOM.btnToFinish) {
-      DOM.btnToFinish.disabled = visibleCards.length === 0;
-    }
+    const isEmpty = visibleCards.length === 0;
+    if (DOM.btnCopy) DOM.btnCopy.disabled = isEmpty;
+    if (DOM.btnTategaki) DOM.btnTategaki.disabled = isEmpty;
+    if (DOM.btnSaveShelf) DOM.btnSaveShelf.disabled = isEmpty;
 
     renderTray();
-    requestAnimationFrame(updateCustomScrollbar);
   }
 
   // --- 仮の戻す箱：「選択からはずす」実行 ---
@@ -432,83 +403,95 @@ export function initDeskModule({
     });
   }
 
-  // --- ボタンイベント ---
-  DOM.btnToFinish.addEventListener('click', () => {
-    const els = Array.from(DOM.sortArea.children).filter(
-      el => el.classList.contains('desk-tanzaku') && !el.classList.contains('dragging')
-    );
-    if (els.length === 0) return;
+  // --- ボタンイベント（コピー / 縦書き / 書棚へ） ---
+  if (DOM.btnCopy) {
+    DOM.btnCopy.addEventListener('click', async () => {
+      const currentCards = getCurrentVisibleCards();
+      if (currentCards.length === 0) return;
+      if (onOpenCopyModal) {
+        onOpenCopyModal(currentCards);
+        return;
+      }
+      const text = currentCards.map(c => c.content).join('\n\n');
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        alert('コピーしました。');
+      } catch (_) {
+        alert('コピーに失敗しました。');
+      }
+    });
+  }
 
-    orderedCards = els.map(el => el._cardData);
-    finalResultText = orderedCards.map(c => c.content).join('\n\n');
-    DOM.previewArea.textContent = finalResultText;
-    showScreen('finish');
-  });
+  if (DOM.btnTategaki) {
+    DOM.btnTategaki.addEventListener('click', () => {
+      const currentCards = getCurrentVisibleCards();
+      if (currentCards.length === 0) return;
+      const firstClean = currentCards[0].content.replace(/\s+/g, '');
+      const title = DOM.inputTitle.value.trim() || firstClean.slice(0, 5) || '無題';
+      const text = currentCards.map(c => c.content).join('\n\n');
+      try {
+        localStorage.setItem(TATEGAKI_TRANSFER_KEY, JSON.stringify({
+          text,
+          title,
+          sentAt: Date.now()
+        }));
+      } catch (_) {}
 
-  DOM.btnBackSort.addEventListener('click', () => showScreen('sort'));
+      location.href = 'tategaki.html';
+    });
+  }
 
-  DOM.btnCopy.addEventListener('click', async () => {
-    if (orderedCards.length === 0) return;
-    if (onOpenCopyModal) {
-      onOpenCopyModal(orderedCards);
-      return;
-    }
-    if (!finalResultText) return;
-    try {
-      await navigator.clipboard.writeText(finalResultText);
-      alert('コピーしました。');
-    } catch (_) {
-      alert('コピーに失敗しました。');
-    }
-  });
+  if (DOM.btnSaveShelf) {
+    DOM.btnSaveShelf.addEventListener('click', async () => {
+      const currentCards = getCurrentVisibleCards();
+      if (currentCards.length === 0) return;
 
-  DOM.btnSaveShelf.addEventListener('click', async () => {
-    if (orderedCards.length === 0) return;
+      const now = Date.now();
+      if (!currentShelfId) currentShelfId = now;
 
-    const now = Date.now();
-    if (!currentShelfId) currentShelfId = now;
+      const firstClean = currentCards[0].content.replace(/\s+/g, '');
+      const title = DOM.inputTitle.value.trim() || firstClean.slice(0, 5) || '無題';
+      const memo = DOM.inputMemo.value;
+      const tags = DOM.inputTags.value
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map(t => (t.startsWith('#') ? t : '#' + t));
 
-    const firstClean = orderedCards[0].content.replace(/\s+/g, '');
-    const title = DOM.inputTitle.value.trim() || firstClean.slice(0, 5) || '無題';
-    const memo = DOM.inputMemo.value;
-    const tags = DOM.inputTags.value
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .map(t => (t.startsWith('#') ? t : '#' + t));
+      const items = currentCards.map(c => ({
+        id: c.id,
+        content: c.content,
+        memo: c.memo || '',
+        tags: Array.isArray(c.tags) ? [...c.tags] : [],
+        lastupdated: c.lastupdated || c.id
+      }));
 
-    const items = orderedCards.map(c => ({
-      id: c.id,
-      content: c.content,
-      memo: c.memo || '',
-      tags: Array.isArray(c.tags) ? [...c.tags] : [],
-      lastupdated: c.lastupdated || c.id
-    }));
+      const shelf = {
+        id: currentShelfId,
+        title,
+        memo,
+        tags,
+        items,
+        order: currentShelfId,
+        lastupdated: now
+      };
 
-    const shelf = {
-      id: currentShelfId,
-      title,
-      memo,
-      tags,
-      items,
-      order: currentShelfId,
-      lastupdated: now
-    };
-
-    try {
-      await saveShelf(shelf);
-      trayCardIds = [];
-      deckCards = [];
-      renderTray();
-      if (onSavedToShelf) await onSavedToShelf();
-      alert('書庫へ保管しました。');
-      DOM.panel.classList.remove('active');
-      if (onCloseDesk) onCloseDesk();
-    } catch (err) {
-      console.error(err);
-      alert('書庫への保管に失敗しました。');
-    }
-  });
+      try {
+        await saveShelf(shelf);
+        trayCardIds = [];
+        deckCards = [];
+        renderTray();
+        if (onSavedToShelf) await onSavedToShelf();
+        alert('書庫へ保管しました。');
+        DOM.panel.classList.remove('active');
+        if (onCloseDesk) onCloseDesk();
+      } catch (err) {
+        console.error(err);
+        alert('書庫への保管に失敗しました。');
+      }
+    });
+  }
 
   return {
     open(cards) {
@@ -525,15 +508,13 @@ export function initDeskModule({
 
       deckCards = [...preserved, ...added];
       trayCardIds = trayCardIds.filter(id => incomingMap.has(id));
-      orderedCards = [];
-      finalResultText = '';
 
       DOM.inputTitle.value = '';
       DOM.inputMemo.value = '';
       DOM.inputTags.value = '';
       renderSortArea();
-      showScreen('sort');
       DOM.panel.classList.add('active');
+      DOM.panel.scrollTop = 0;
     },
     syncDisplayPrefs
   };
