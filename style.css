@@ -259,8 +259,8 @@ header button {
 .card-memo-preview {
   margin: 6px 5px 2px 5px;
   padding: 6px 10px;
-  background: var(--header-bg);
-  border-left: 2px solid var(--text-color);
+  background: transparent;
+  border: 1px solid var(--text-color);
   border-radius: var(--radius);
   font-size: var(--content-small);
   color: var(--text-color);
