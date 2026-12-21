@@ -50,14 +50,6 @@ export function createTankaCard(card, { isSelected, displayPrefs, onCheckChange,
   cardEl.className = 'card' + (prefs.oneLine ? ' is-compact' : '');
   cardEl.dataset.id = card.id;
 
-  // 日時（設定でONのときのみ）
-  if (prefs.showDate) {
-    const dateEl = document.createElement('div');
-    dateEl.className = 'card-date';
-    dateEl.textContent = formatDateWithWeekday(card.id);
-    cardEl.appendChild(dateEl);
-  }
-
   // 本文（シングルタップ＋70msの押下反応で編集を開く）
   const bodyEl = document.createElement('div');
   bodyEl.className = 'card-body' + (prefs.oneLine ? ' is-oneline' : '');
@@ -96,16 +88,16 @@ export function createTankaCard(card, { isSelected, displayPrefs, onCheckChange,
 
   cardEl.appendChild(bodyEl);
 
-  // メモ本文インライン表示
-  const hasMemo = Boolean(card.memo && card.memo.trim());
-  if (prefs.showMemo && hasMemo) {
-    const memoEl = document.createElement('div');
-    memoEl.className = 'card-memo-preview';
-    memoEl.textContent = card.memo;
-    cardEl.appendChild(memoEl);
+  // 日時（設定でONのときのみ）
+  if (prefs.showDate) {
+    const dateEl = document.createElement('div');
+    dateEl.className = 'card-date';
+    dateEl.textContent = formatDateWithWeekday(card.id);
+    cardEl.appendChild(dateEl);
   }
 
-  // 下段：チェックボックス ＋ タグ・メモ印
+  // チェックボックス ＋ タグ・メモ印
+  const hasMemo = Boolean(card.memo && card.memo.trim());
   const tagsText = prefs.showTags && Array.isArray(card.tags) && card.tags.length > 0
     ? card.tags.join(' ')
     : '';
@@ -139,6 +131,14 @@ export function createTankaCard(card, { isSelected, displayPrefs, onCheckChange,
     }
 
     cardEl.appendChild(metaWrap);
+  }
+
+  // メモ本文インライン表示
+  if (prefs.showMemo && hasMemo) {
+    const memoEl = document.createElement('div');
+    memoEl.className = 'card-memo-preview';
+    memoEl.textContent = card.memo;
+    cardEl.appendChild(memoEl);
   }
 
   return cardEl;
