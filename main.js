@@ -82,7 +82,7 @@ const DOM = {
   // 共通コピー選択モーダル
   modalCopy: document.getElementById('modal-copy'),
   copyModalSubtitle: document.getElementById('copy-modal-subtitle'),
-  btnCopyModalCancel: document.getElementById('btn-copy-modal-cancel'),
+  btnCopyModalShare: document.getElementById('btn-copy-modal-share'),
   btnCopyModalExec: document.getElementById('btn-copy-modal-exec'),
   // 表示パネル内コントロール
   displayStatus: document.getElementById('display-status'),
@@ -308,6 +308,9 @@ function syncCopyModalUI() {
     btn.classList.toggle('active', Boolean(p[field]));
   });
   const anySelected = p.date || p.content || p.memo || p.tags;
+  if (DOM.btnCopyModalShare) {
+    DOM.btnCopyModalShare.disabled = !anySelected;
+  }
   if (DOM.btnCopyModalExec) {
     DOM.btnCopyModalExec.disabled = !anySelected;
   }
@@ -376,8 +379,25 @@ if (DOM.modalCopy) {
   });
 }
 
-if (DOM.btnCopyModalCancel) {
-  DOM.btnCopyModalCancel.addEventListener('click', closeCopyModal);
+if (DOM.btnCopyModalShare) {
+  DOM.btnCopyModalShare.addEventListener('click', async () => {
+    const text = formatCardsForCopy(copyModalState.cards, copyModalState.prefs);
+    if (!text) {
+      alert('共有対象の文字がありません。');
+      return;
+    }
+    if (!navigator.share) {
+      alert('このブラウザでは共有機能を利用できません。');
+      return;
+    }
+    try {
+      await navigator.share({ text });
+      closeCopyModal();
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      alert('共有に失敗しました。');
+    }
+  });
 }
 
 if (DOM.btnCopyModalExec) {
@@ -489,7 +509,8 @@ const settingsModule = initSettingsModule({
 const shelfModule = initShelfModule({
   onTimelineUpdated: () => renderTimeline({ forceBottom: true }),
   onShelfCountChanged: () => dataManagerModule.updateStats(),
-  onCloseWings: closeAllWings
+  onCloseWings: closeAllWings,
+  onOpenCopyModal: openCopyModal
 });
 
 const dataManagerModule = initDataManagerModule({
