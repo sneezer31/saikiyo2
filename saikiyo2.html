@@ -93,33 +93,23 @@
     </div>
   </div>
 
-  <!-- 内蔵 机パネル（横書き固定・書体/折り返しは設定パネル連動・右フリック仮の戻す箱） -->
+  <!-- 内蔵 机パネル（1画面統合・横書き固定・書体/折り返しは設定パネル連動・右フリック仮の戻す箱） -->
   <div id="panel-desk" class="panel panel-full panel-desk">
-    <div id="desk-screen-sort" class="desk-screen active">
+    <div class="desk-single-screen">
       <div class="desk-sort-wrapper">
         <div id="desk-sort-area"></div>
-        <div id="desk-custom-scrollbar"><div id="desk-custom-thumb"></div></div>
       </div>
-      <div class="desk-btn-group">
-        <button type="button" id="desk-btn-to-finish" class="dm-btn primary">次へ</button>
-      </div>
-    </div>
 
-    <div id="desk-screen-finish" class="desk-screen">
-      <div id="desk-preview-area" class="desk-preview-area"></div>
       <div class="desk-meta-form">
-        <textarea id="desk-shelf-title" class="wing-input single-line-input" rows="1" placeholder="タイトル（空欄なら1枚目の冒頭5文字）"></textarea>
-        <textarea id="desk-shelf-memo" class="dm-textarea dm-textarea-prose auto-grow-textarea" rows="2" placeholder="メモ（任意）"></textarea>
-        <textarea id="desk-shelf-tags" class="wing-input single-line-input" rows="1" placeholder="タグは空白区切り"></textarea>
+        <textarea id="desk-shelf-title" class="wing-input single-line-input" rows="1" placeholder="タイトル"></textarea>
+        <textarea id="desk-shelf-tags" class="wing-input single-line-input" rows="1" placeholder="タグ"></textarea>
+        <textarea id="desk-shelf-memo" class="dm-textarea dm-textarea-prose auto-grow-textarea" rows="2" placeholder="メモ"></textarea>
       </div>
-      <div class="desk-btn-stack">
-        <div class="desk-btn-group">
-          <button type="button" id="desk-btn-back-sort" class="dm-btn secondary">並べ替えへ</button>
-          <button type="button" id="desk-btn-copy" class="dm-btn secondary">コピー</button>
-        </div>
-        <div class="desk-btn-group">
-          <button type="button" id="desk-btn-save-shelf" class="dm-btn primary">書庫へ</button>
-        </div>
+
+      <div class="desk-btn-group">
+        <button type="button" id="desk-btn-copy" class="dm-btn secondary">コピー</button>
+        <button type="button" id="desk-btn-tategaki" class="dm-btn secondary">縦書き</button>
+        <button type="button" id="desk-btn-save-shelf" class="dm-btn primary">書棚へ</button>
       </div>
     </div>
 
@@ -506,7 +496,7 @@
         <button type="button" class="seg-btn" data-copy-field="tags">タグ</button>
       </div>
       <div class="modal-actions">
-        <button type="button" id="btn-copy-modal-cancel" class="dm-btn secondary">キャンセル</button>
+        <button type="button" id="btn-copy-modal-share" class="dm-btn secondary">共有</button>
         <button type="button" id="btn-copy-modal-exec" class="dm-btn primary">コピー</button>
       </div>
     </div>
