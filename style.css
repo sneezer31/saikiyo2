@@ -495,26 +495,31 @@ header button {
   height: 22px;
   pointer-events: none;
 }
+#btn-search .search-icon::before,
+#btn-search .search-icon::after {
+  box-sizing: border-box;
+}
 /* 検索：ルーペ */
 #btn-search .search-icon::before {
   content: "";
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   border: 2.2px solid currentColor;
   border-radius: 50%;
 }
 #btn-search .search-icon::after {
   content: "";
   position: absolute;
-  bottom: 5px;
-  right: 3px;
-  width: 7px;
-  height: 2.2px;
+  top: 12.3px;
+  left: 13.5px;
+  width: 8px;
+  height: 2.4px;
   background: currentColor;
-  border-radius: 1px;
+  border-radius: 0 1.2px 1.2px 0;
+  transform-origin: left center;
   transform: rotate(45deg);
 }
 /* 固定（ロック）：画鋲 */
@@ -533,13 +538,12 @@ header button {
 }
 #btn-search.is-searching .search-icon::after {
   top: 12px;
-  bottom: auto;
   left: 50%;
-  right: auto;
   width: 2.2px;
   height: 8px;
   background: currentColor;
   border-radius: 0 0 2px 2px;
+  transform-origin: center;
   transform: translateX(-50%);
 }
 /* 解除：戻る矢印（↩） */
@@ -550,21 +554,20 @@ header button {
   height: 11px;
   border: 2.2px solid currentColor;
   border-left: none;
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 5.5px 5.5px 0;
   background: transparent;
   clip-path: none;
 }
 #btn-search.is-suiko .search-icon::after {
-  top: 4px;
-  bottom: auto;
-  left: 5px;
-  right: auto;
-  width: 6.5px;
-  height: 6.5px;
+  top: 3.6px;
+  left: 5.5px;
+  width: 7px;
+  height: 7px;
   background: transparent;
   border-left: 2.2px solid currentColor;
   border-top: 2.2px solid currentColor;
   border-radius: 0;
+  transform-origin: center;
   transform: rotate(-45deg);
 }
 #btn-send {
