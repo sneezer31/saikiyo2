@@ -169,11 +169,11 @@ header button {
   color: var(--text-color);
   border-top: 1px solid var(--border-subtle);
   border-bottom: 1px solid var(--text-color);
-  padding: 8px 14px;
+  padding: 4px 10px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   font-size: var(--ui-small);
   font-weight: bold;
   flex-wrap: wrap;
@@ -182,7 +182,7 @@ header button {
 .search-banner-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   flex-shrink: 0;
 }
 #search-mode-banner button {
@@ -190,7 +190,8 @@ header button {
   color: var(--bg-color);
   border: 1px solid var(--text-color);
   border-radius: var(--radius);
-  padding: 5px 10px;
+  padding: 3px 8px;
+  line-height: 1.2;
   font-size: var(--ui-small);
   font-weight: bold;
   font-family: inherit;
@@ -424,7 +425,7 @@ header button {
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 #console-area.open {
   transform: translateY(0);
@@ -435,7 +436,7 @@ header button {
   min-height: 52px;
   max-height: 35vh;
   padding: 10px;
-  font-size: 20px;
+  font-size: var(--content-base);
   line-height: 1.5;
   font-family: inherit;
   color: var(--text-color);
@@ -460,14 +461,14 @@ header button {
   pointer-events: none;
 }
 .console-btn-icon {
-  width: 55px;
-  height: 55px;
+  width: 50px;
+  height: 50px;
   flex-shrink: 0;
   padding: 0;
   font-weight: bold;
   font-size: 1.2rem;
   font-family: inherit;
-  border-radius: 12px;
+  border-radius: var(--radius);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   cursor: pointer;
   display: flex;
@@ -486,6 +487,85 @@ header button {
 #btn-search.is-suiko {
   background: var(--text-color);
   color: var(--bg-color);
+}
+#btn-search .search-icon {
+  position: relative;
+  display: block;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+/* 検索：ルーペ */
+#btn-search .search-icon::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border: 2.2px solid currentColor;
+  border-radius: 50%;
+}
+#btn-search .search-icon::after {
+  content: "";
+  position: absolute;
+  bottom: 5px;
+  right: 3px;
+  width: 7px;
+  height: 2.2px;
+  background: currentColor;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+/* 固定（ロック）：画鋲 */
+#btn-search.is-searching .search-icon {
+  transform: rotate(30deg);
+}
+#btn-search.is-searching .search-icon::before {
+  top: 2px;
+  left: 4px;
+  width: 14px;
+  height: 11px;
+  border: none;
+  border-radius: 0;
+  background: currentColor;
+  clip-path: polygon(18% 0%, 82% 0%, 72% 45%, 100% 78%, 100% 100%, 0% 100%, 0% 78%, 28% 45%);
+}
+#btn-search.is-searching .search-icon::after {
+  top: 12px;
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  width: 2.2px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 0 0 2px 2px;
+  transform: translateX(-50%);
+}
+/* 解除：戻る矢印（↩） */
+#btn-search.is-suiko .search-icon::before {
+  top: 6px;
+  left: 5px;
+  width: 13px;
+  height: 11px;
+  border: 2.2px solid currentColor;
+  border-left: none;
+  border-radius: 0 6px 6px 0;
+  background: transparent;
+  clip-path: none;
+}
+#btn-search.is-suiko .search-icon::after {
+  top: 4px;
+  bottom: auto;
+  left: 5px;
+  right: auto;
+  width: 6.5px;
+  height: 6.5px;
+  background: transparent;
+  border-left: 2.2px solid currentColor;
+  border-top: 2.2px solid currentColor;
+  border-radius: 0;
+  transform: rotate(-45deg);
 }
 #btn-send {
   background: var(--text-color);
