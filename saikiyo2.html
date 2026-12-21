@@ -70,15 +70,15 @@
     </div>
 
     <div class="edit-group">
-      <label for="edit-memo">メモ</label>
-      <textarea id="edit-memo" rows="2" placeholder="あとから書き換え自由"></textarea>
+      <label for="edit-tags">タグ</label>
+      <textarea id="edit-tags" rows="2"></textarea>
+      <div id="edit-tags-hint" class="edit-hint" style="display: none;"></div>
+      <div id="edit-helper-tags" class="tag-helpers"></div>
     </div>
 
     <div class="edit-group">
-      <label for="edit-tags">タグ</label>
-      <textarea id="edit-tags" rows="2" placeholder="#を自動で付与、あとから追加削除自由"></textarea>
-      <div id="edit-tags-hint" class="edit-hint" style="display: none;"></div>
-      <div id="edit-helper-tags" class="tag-helpers"></div>
+      <label for="edit-memo">メモ</label>
+      <textarea id="edit-memo" rows="2"></textarea>
     </div>
 
     <div class="edit-actions-stack">
@@ -87,7 +87,7 @@
         <button type="button" id="btn-copy-edit">コピー</button>
       </div>
       <div class="edit-actions">
-        <button type="button" id="btn-shelf-edit">書庫へ</button>
+        <button type="button" id="btn-shelf-edit">書棚へ</button>
         <button type="button" id="btn-save-edit">保存</button>
       </div>
     </div>
