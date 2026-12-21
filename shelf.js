@@ -1,4 +1,4 @@
-/** さいきよ2 - 書庫モジュール（×全廃・右フリック仮の戻す箱・閲覧室HUD・即コピー統一・D&D・たてがき連携・全体バックアップ） */
+/** さいきよ2 - 書庫モジュール（×全廃・右フリック仮の戻す箱・閲覧室HUD・共通コピーモーダル統一・D&D・たてがき連携・全体バックアップ） */
 
 import {
   saveCard,
@@ -83,7 +83,7 @@ function buildReadingRoomCopyText(shelf) {
   return sections.join('\n\n');
 }
 
-export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onCloseWings }) {
+export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onCloseWings, onOpenCopyModal }) {
   let currentDetailShelfId = null;
   let trayShelfIds = []; // 未確定のまま画面を離れても保持
   let suppressNextRowClick = false;
@@ -621,7 +621,7 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
     });
   }
 
-  // 閲覧室コピー：モーダルなしでタイトル→日時→本文→メモ→タグを自動付与して即コピー
+  // 閲覧室コピー：共通コピーモーダルへ統一
   if (DOM.btnShelfCopy) {
     DOM.btnShelfCopy.addEventListener('click', async (e) => {
       e.stopPropagation();
@@ -629,10 +629,15 @@ export function initShelfModule({ onTimelineUpdated, onShelfCountChanged, onClos
       const shelf = await getShelf(currentDetailShelfId);
       if (!shelf || !Array.isArray(shelf.items) || shelf.items.length === 0) return;
 
+      setReadingHudVisible(false);
+      if (onOpenCopyModal) {
+        onOpenCopyModal(shelf.items);
+        return;
+      }
+
       const text = buildReadingRoomCopyText(shelf);
       try {
         await navigator.clipboard.writeText(text);
-        setReadingHudVisible(false);
         alert('コピーしました。');
       } catch (_) {
         alert('コピーに失敗しました。');
