@@ -37,12 +37,12 @@ export function initSearchModule({ getVisibleCardIds, onSearchStateChanged, onCl
     if (DOM.btnSearch) {
       DOM.btnSearch.classList.remove('is-searching', 'is-suiko');
       if (mode === 'idle') {
-        DOM.btnSearch.textContent = '検索';
+        DOM.btnSearch.setAttribute('aria-label', '検索');
       } else if (mode === 'searching') {
-        DOM.btnSearch.textContent = '推敲';
+        DOM.btnSearch.setAttribute('aria-label', '固定');
         DOM.btnSearch.classList.add('is-searching');
       } else if (mode === 'suiko') {
-        DOM.btnSearch.textContent = '解除';
+        DOM.btnSearch.setAttribute('aria-label', '解除');
         DOM.btnSearch.classList.add('is-suiko');
       }
     }
@@ -52,7 +52,10 @@ export function initSearchModule({ getVisibleCardIds, onSearchStateChanged, onCl
         DOM.banner.style.display = 'none';
       } else if (mode === 'searching') {
         DOM.banner.style.display = 'flex';
-        DOM.bannerText.textContent = `検索中 (${matchedCount}枚)`;
+        if (DOM.bannerText) {
+          DOM.bannerText.style.display = 'none';
+          DOM.bannerText.textContent = '';
+        }
         if (DOM.btnBannerScope) {
           DOM.btnBannerScope.style.display = 'inline-block';
           DOM.btnBannerScope.textContent = scope === 'all' ? '対象：すべて' : '対象：表示中';
@@ -61,7 +64,10 @@ export function initSearchModule({ getVisibleCardIds, onSearchStateChanged, onCl
         if (DOM.btnBannerFix) DOM.btnBannerFix.style.display = 'inline-block';
       } else if (mode === 'suiko') {
         DOM.banner.style.display = 'flex';
-        DOM.bannerText.textContent = `推敲固定 (${matchedCount}枚・新規書込を自動追加)`;
+        if (DOM.bannerText) {
+          DOM.bannerText.style.display = '';
+          DOM.bannerText.textContent = '固定して新規に書き込み';
+        }
         if (DOM.btnBannerScope) DOM.btnBannerScope.style.display = 'none';
         if (DOM.btnBannerFix) DOM.btnBannerFix.style.display = 'none';
       }
