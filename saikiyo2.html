@@ -18,10 +18,10 @@
 
   <!-- 検索・推敲固定中バナー -->
   <div id="search-mode-banner" style="display: none;">
-    <span id="search-banner-text">検索中</span>
+    <span id="search-banner-text" style="display: none;"></span>
     <div class="search-banner-actions">
       <button type="button" id="btn-search-banner-scope">対象：表示中</button>
-      <button type="button" id="btn-search-banner-fix">この結果のまま新規作成</button>
+      <button type="button" id="btn-search-banner-fix">推敲に入る</button>
       <button type="button" id="btn-search-banner-reset">解除</button>
     </div>
   </div>
@@ -49,7 +49,7 @@
   <div id="console-area">
     <textarea id="input-content" rows="1" placeholder="本文を入力..."></textarea>
     <div class="console-bottom">
-      <button type="button" id="btn-search" class="console-btn-icon">検索</button>
+      <button type="button" id="btn-search" class="console-btn-icon" aria-label="検索"><span class="search-icon" aria-hidden="true"></span></button>
       <textarea id="input-tags" placeholder="タグは空白区切り"></textarea>
       <button type="button" id="btn-send" class="console-btn-icon" aria-label="書込">↑</button>
     </div>
